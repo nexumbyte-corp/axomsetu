@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Users,
   Plus,
   Search,
   Filter,
@@ -10,11 +9,6 @@ import {
   UserCheck,
   RefreshCw,
   MoreVertical,
-  ShieldCheck,
-  Mail,
-  Phone,
-  Calendar,
-  Lock,
 } from 'lucide-react';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
@@ -22,7 +16,6 @@ import { Input } from '../components/ui/Input.jsx';
 import { Select } from '../components/ui/Select.jsx';
 import { Modal } from '../components/ui/Modal.jsx';
 import { Alert } from '../components/ui/Alert.jsx';
-import { Spinner } from '../components/ui/Spinner.jsx';
 import { Dropdown, DropdownItem } from '../components/ui/Dropdown.jsx';
 import { ModulePageHeader } from '../components/ui/ModulePageHeader.jsx';
 import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from '../components/ui/Table.jsx';

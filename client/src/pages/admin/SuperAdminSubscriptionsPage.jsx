@@ -8,14 +8,6 @@ import {
   AlertTriangle,
   Edit2,
   Printer,
-  CreditCard,
-  Building2,
-  Clock,
-  CheckCircle2,
-  XCircle,
-  FileText,
-  ShieldCheck,
-  ChevronRight,
 } from 'lucide-react';
 import { subscriptionService } from '../../services/subscriptionService.js';
 import { adminService } from '../../services/adminService.js';

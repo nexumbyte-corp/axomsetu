@@ -21,9 +21,7 @@ import {
   User,
   Lock,
   KeyRound,
-  Filter,
   RefreshCw,
-  Sparkles,
 } from 'lucide-react';
 import { adminService } from '../services/adminService.js';
 import { subscriptionService } from '../services/subscriptionService.js';
@@ -49,7 +47,6 @@ export const SuperAdminSchoolsPage = () => {
   const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0 });
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [planFilter, setPlanFilter] = useState('');
   const [trialFilter, setTrialFilter] = useState('');
   const [plansList, setPlansList] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -188,10 +185,6 @@ export const SuperAdminSchoolsPage = () => {
             list = list.filter((s) => !s.subscription?.plan?.isTrial && s.subscription?.plan?.code !== 'TRIAL' && !s.subscription?.planNameSnapshot?.toLowerCase().includes('trial'));
           }
 
-          if (planFilter) {
-            list = list.filter((s) => s.subscription?.plan?.id === planFilter || s.subscription?.plan?.name === planFilter);
-          }
-
           setSchools(list);
           if (res.pagination) {
             setPagination(res.pagination);
@@ -203,12 +196,12 @@ export const SuperAdminSchoolsPage = () => {
         setLoading(false);
       }
     },
-    [pagination.limit, pagination.page, search, statusFilter, trialFilter, planFilter]
+    [pagination.limit, pagination.page, search, statusFilter, trialFilter]
   );
 
   useEffect(() => {
     fetchSchools(1);
-  }, [search, statusFilter, trialFilter, planFilter]);
+  }, [search, statusFilter, trialFilter]);
 
   useEffect(() => {
     const loadPlans = async () => {

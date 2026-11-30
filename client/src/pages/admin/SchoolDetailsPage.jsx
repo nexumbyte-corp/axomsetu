@@ -14,15 +14,6 @@ import {
   XCircle,
   Mail,
   Phone,
-  MapPin,
-  Calendar,
-  Users,
-  CreditCard,
-  FileCheck,
-  Clock,
-  Sparkles,
-  ShieldCheck,
-  ChevronRight,
   ExternalLink,
 } from 'lucide-react';
 import { adminService } from '../../services/adminService.js';

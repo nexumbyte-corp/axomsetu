@@ -1,6 +1,6 @@
 import { prisma } from '../config/prisma.js';
 import { memoryCache } from './cache.js';
-import { getISTDate, getISTDayBounds, getISTDateString } from './dateUtils.js';
+import { getISTDayBounds, getISTDateString } from './dateUtils.js';
 
 /**
  * Safely parses any date string, Date object, or timestamp into a valid Date object.

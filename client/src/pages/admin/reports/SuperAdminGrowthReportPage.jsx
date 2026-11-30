@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { RefreshCw, BarChart3, Building2, CheckCircle2, TrendingUp, Sparkles } from 'lucide-react';
+import { RefreshCw, Building2, CheckCircle2 } from 'lucide-react';
 import { adminService } from '../../../services/adminService.js';
 import { ModulePageHeader } from '../../../components/ui/ModulePageHeader.jsx';
 import { Spinner } from '../../../components/ui/Spinner.jsx';

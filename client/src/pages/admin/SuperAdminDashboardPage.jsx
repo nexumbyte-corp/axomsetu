@@ -17,7 +17,6 @@ import {
   Eye,
   Users,
   BarChart3,
-  ExternalLink,
 } from 'lucide-react';
 import { adminService } from '../../services/adminService.js';
 import { Spinner } from '../../components/ui/Spinner.jsx';

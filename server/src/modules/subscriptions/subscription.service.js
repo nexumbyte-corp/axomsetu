@@ -1,13 +1,11 @@
 import { prisma } from '../../config/prisma.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { getPaymentProvider } from '../../services/paymentProvider.js';
 import { memoryCache } from '../../utils/cache.js';
 import { approvePayment } from '../admin/adminSubscription.service.js';
 import razorpayService from '../razorpay/razorpay.service.js';
 import { env } from '../../config/env.js';
 import {
   isSubscriptionExpired,
-  getEffectiveSubscriptionStatus,
   calculateRemainingSubscriptionDays,
   syncExpiredSubscriptions,
 } from '../../utils/subscriptionUtils.js';

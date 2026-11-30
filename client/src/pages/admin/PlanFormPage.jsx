@@ -14,7 +14,6 @@ import {
   Package,
   Sparkles,
   Calculator,
-  ShieldCheck,
   Layers,
 } from 'lucide-react';
 import { subscriptionService } from '../../services/subscriptionService.js';

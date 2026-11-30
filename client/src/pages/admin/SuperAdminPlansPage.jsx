@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Edit2, Trash2, RefreshCw, Copy, Users, Power, Package, Check, Sparkles, AlertCircle } from 'lucide-react';
+import { Plus, Edit2, Trash2, RefreshCw, Copy, Users, Power } from 'lucide-react';
 import { subscriptionService } from '../../services/subscriptionService.js';
 import { calculateMonthlyPrice } from '../../utils/subscriptionUtils.js';
 import { ModulePageHeader } from '../../components/ui/ModulePageHeader.jsx';

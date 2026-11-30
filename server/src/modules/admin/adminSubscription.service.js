@@ -5,7 +5,6 @@ import {
   syncExpiredSubscriptions,
   isSubscriptionExpired,
   parseSubscriptionDate,
-  getEffectiveSubscriptionStatus,
 } from '../../utils/subscriptionUtils.js';
 import { memoryCache } from '../../utils/cache.js';
 

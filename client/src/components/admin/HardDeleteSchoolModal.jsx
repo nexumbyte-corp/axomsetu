@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { AlertTriangle, RefreshCw, Trash2, ShieldAlert, ArrowRight, ArrowLeft, Lock, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, RefreshCw, Trash2, ShieldAlert, ArrowRight, ArrowLeft, Lock } from 'lucide-react';
 import { Modal } from '../ui/Modal.jsx';
 import { Button } from '../ui/Button.jsx';
 import { Input } from '../ui/Input.jsx';
