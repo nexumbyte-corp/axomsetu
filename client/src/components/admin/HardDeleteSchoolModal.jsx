@@ -114,64 +114,72 @@ export const HardDeleteSchoolModal = ({ isOpen, onClose, school, onSuccess }) =>
       isOpen={isOpen}
       onClose={submitting ? () => {} : onClose}
       title={
-        <div className="flex items-center gap-2 text-rose-700 font-extrabold text-base">
-          <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0" />
-          <span>PERMANENT HARD DELETE — {school?.name}</span>
+        <div className="flex items-center gap-2.5 text-rose-700 font-black text-sm sm:text-base">
+          <div className="w-7 h-7 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+            <ShieldAlert className="w-4 h-4" />
+          </div>
+          <span>Permanent Tenant Purge: {school?.name}</span>
         </div>
       }
     >
-      <div className="space-y-4">
-        {/* Warning Banner */}
-        <div className="bg-rose-50 border border-rose-200 text-rose-900 p-3.5 rounded-xl text-xs leading-relaxed space-y-1">
+      <div className="space-y-4 text-xs font-sans">
+        {/* Urgent Warning Banner */}
+        <div className="bg-rose-50 border border-rose-200 text-rose-900 p-4 rounded-xl leading-relaxed space-y-2">
           <div className="font-extrabold flex items-center gap-1.5 text-rose-700 uppercase tracking-wider text-[11px]">
             <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
-            <span>EXTREME CAUTION: PERMANENT DATA PURGE</span>
+            <span>High Risk Operation &bull; Irreversible Data Deletion</span>
           </div>
-          <p>
-            This operation will <strong>permanently purge all data</strong> associated with{' '}
-            <strong className="underline decoration-rose-400">{school?.name}</strong> from the database.
+          <p className="text-slate-700">
+            This action will <strong className="text-rose-800">permanently delete all institutional data</strong> for{' '}
+            <strong className="underline decoration-rose-400 font-mono text-slate-900">{school?.name}</strong> ({school?.code}). This cannot be undone.
           </p>
-          <ul className="list-disc list-inside text-[11px] text-rose-800 pt-1 space-y-0.5 font-medium">
-            <li>All Student & Staff Enrollment Records</li>
-            <li>All Fee Types, Structures, Charges & Payment Receipts</li>
-            <li>All Financial Ledgers, Expenses & Fund Transactions</li>
-            <li>All Hostel Facilities, Rooms & Bed Allocations</li>
-            <li>All Active Subscriptions & Admin User Accounts</li>
-          </ul>
+          <div className="pt-1 text-[11px] text-rose-800/90 font-medium grid grid-cols-1 sm:grid-cols-2 gap-1">
+            <span>&bull; Student & Staff Profiles</span>
+            <span>&bull; Fee Receipts & Financial Ledgers</span>
+            <span>&bull; Hostel Facilities & Rooms</span>
+            <span>&bull; Subscriptions & User Credentials</span>
+          </div>
         </div>
 
         {errorMessage && (
-          <div className="bg-rose-100 border border-rose-300 text-rose-800 px-3.5 py-2.5 rounded-lg text-xs font-semibold">
+          <div className="bg-rose-100/90 border border-rose-300 text-rose-900 px-3.5 py-2.5 rounded-lg text-xs font-semibold">
             {errorMessage}
           </div>
         )}
 
-        {/* Step Indicator */}
-        <div className="flex items-center justify-between text-xs font-bold text-slate-500 border-b border-slate-100 pb-2">
-          <span className={step === 1 ? 'text-rose-600 font-extrabold' : 'text-slate-400'}>
-            Step 1: School Identity Confirmation
-          </span>
-          <span className={step === 2 ? 'text-rose-600 font-extrabold' : 'text-slate-400'}>
-            Step 2: CAPTCHA & Security Phrase
-          </span>
+        {/* Step Progress Header */}
+        <div className="grid grid-cols-2 gap-2 border-b border-slate-100 pb-3">
+          <div
+            className={`p-2 rounded-lg text-center font-bold text-xs transition-all ${
+              step === 1 ? 'bg-rose-100/60 text-rose-700 border border-rose-200' : 'bg-slate-50 text-slate-400'
+            }`}
+          >
+            1. Identity Check
+          </div>
+          <div
+            className={`p-2 rounded-lg text-center font-bold text-xs transition-all ${
+              step === 2 ? 'bg-rose-100/60 text-rose-700 border border-rose-200' : 'bg-slate-50 text-slate-400'
+            }`}
+          >
+            2. CAPTCHA & Phrase
+          </div>
         </div>
 
         {/* STEP 1: Identity Confirmation */}
         {step === 1 && (
           <div className="space-y-4 pt-1">
-            <p className="text-xs text-slate-600 leading-relaxed">
-              To verify that you intend to delete this specific school tenant, please enter the exact{' '}
-              <strong>School Name</strong> and <strong>School Code</strong> below.
+            <p className="text-slate-600 leading-relaxed text-xs">
+              Confirm your target tenant by typing the exact <strong>School Name</strong> and <strong>School Code</strong>.
             </p>
 
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1 font-mono">
-              <div>
-                <span className="text-slate-400 font-sans uppercase text-[10px] block">Target School Name</span>
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
+              <div className="flex justify-between items-center">
+                <span className="text-slate-400 uppercase text-[10px] font-bold">Target School</span>
                 <span className="font-bold text-slate-900">{school?.name}</span>
               </div>
-              <div className="pt-1">
-                <span className="text-slate-400 font-sans uppercase text-[10px] block">Target School Code</span>
-                <span className="font-bold text-slate-900">{school?.code}</span>
+              <div className="flex justify-between items-center border-t border-slate-200/60 pt-1.5">
+                <span className="text-slate-400 uppercase text-[10px] font-bold">Target Code</span>
+                <span className="font-mono font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200">{school?.code}</span>
               </div>
             </div>
 
@@ -191,7 +199,7 @@ export const HardDeleteSchoolModal = ({ isOpen, onClose, school, onSuccess }) =>
               autoComplete="off"
             />
 
-            <div className="mt-6 flex justify-end gap-3 pt-4 border-t border-slate-100">
+            <div className="mt-6 flex justify-end gap-2.5 pt-4 border-t border-slate-100">
               <Button variant="outline" size="sm" onClick={onClose}>
                 Cancel
               </Button>
@@ -202,7 +210,7 @@ export const HardDeleteSchoolModal = ({ isOpen, onClose, school, onSuccess }) =>
                 disabled={!isStep1Valid}
                 onClick={handleGoToStep2}
               >
-                Proceed to CAPTCHA Verification
+                Proceed to Security Check
               </Button>
             </div>
           </div>
@@ -211,22 +219,22 @@ export const HardDeleteSchoolModal = ({ isOpen, onClose, school, onSuccess }) =>
         {/* STEP 2: CAPTCHA & Confirmation Phrase */}
         {step === 2 && (
           <form onSubmit={handleHardDeleteSubmit} autoComplete="off" className="space-y-4 pt-1">
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Please solve the dynamic CAPTCHA security challenge and enter the mandatory confirmation phrase.
+            <p className="text-slate-600 leading-relaxed text-xs">
+              Solve the mathematical security puzzle and type the exact confirmation phrase below.
             </p>
 
-            {/* CAPTCHA Display Card */}
-            <div className="p-4 bg-slate-900 text-white rounded-xl border border-slate-800 shadow-md space-y-3">
+            {/* CAPTCHA Card */}
+            <div className="p-4 bg-slate-950 text-white rounded-xl border border-slate-800 shadow-xs space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-extrabold uppercase text-slate-400 tracking-wider flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5 text-rose-400" />
-                  Dynamic Security CAPTCHA
+                  Dynamic Security Challenge
                 </span>
                 <button
                   type="button"
                   onClick={fetchCaptcha}
                   disabled={loadingCaptcha}
-                  className="text-xs text-slate-300 hover:text-white flex items-center gap-1 bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded transition-colors"
+                  className="text-xs text-slate-300 hover:text-white flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded-md transition-colors cursor-pointer"
                 >
                   <RefreshCw className={`w-3 h-3 ${loadingCaptcha ? 'animate-spin' : ''}`} />
                   <span>Refresh Challenge</span>
@@ -235,52 +243,51 @@ export const HardDeleteSchoolModal = ({ isOpen, onClose, school, onSuccess }) =>
 
               {loadingCaptcha ? (
                 <div className="py-4 flex justify-center">
-                  <Spinner size="sm" label="Generating fresh CAPTCHA..." />
+                  <Spinner size="sm" label="Generating fresh challenge..." />
                 </div>
               ) : captchaData ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="p-3 bg-slate-800 rounded-lg border border-slate-700 text-center">
-                    <span className="text-[10px] text-slate-400 uppercase font-semibold block">Math Puzzle</span>
-                    <span className="text-lg font-mono font-extrabold text-amber-400 tracking-wider">
+                  <div className="p-3 bg-slate-900 rounded-lg border border-slate-800 text-center">
+                    <span className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Math Question</span>
+                    <span className="text-xl font-mono font-black text-amber-400 tracking-wider">
                       {captchaData.mathQuestion} = ?
                     </span>
                   </div>
-                  <div className="p-3 bg-slate-800 rounded-lg border border-slate-700 text-center">
-                    <span className="text-[10px] text-slate-400 uppercase font-semibold block">Security Code</span>
-                    <span className="text-lg font-mono font-extrabold text-emerald-400 tracking-widest select-all">
-                      {captchaData.securityCode}
+                  <div className="p-3 bg-slate-900 rounded-lg border border-slate-800 text-center">
+                    <span className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Challenge Code</span>
+                    <span className="text-lg font-mono font-bold text-emerald-400 tracking-wider">
+                      {captchaData.captchaCode || captchaData.code || 'SECURE'}
                     </span>
                   </div>
                 </div>
-              ) : (
-                <p className="text-xs text-rose-400">Failed to load CAPTCHA challenge.</p>
-              )}
+              ) : null}
             </div>
 
             <Input
-              label="Enter CAPTCHA Answer (Math Result or Security Code) *"
-              placeholder="e.g. 47 or HD892K"
-              required
+              label="Enter Answer to Math Puzzle *"
+              placeholder="e.g. 14"
+              type="number"
               value={captchaAnswer}
               onChange={(e) => setCaptchaAnswer(e.target.value)}
+              required
               autoComplete="off"
             />
 
-            <div className="space-y-1">
+            <div>
               <Input
-                label='Type Mandatory Phrase: "PERMANENTLY DELETE" *'
+                label='Type Confirmation Phrase: "PERMANENTLY DELETE" *'
                 placeholder="PERMANENTLY DELETE"
-                required
                 value={confirmPhrase}
                 onChange={(e) => setConfirmPhrase(e.target.value)}
+                required
                 autoComplete="off"
               />
-              <span className="text-[10px] text-slate-400 block font-mono">
-                Must match exact uppercase string: PERMANENTLY DELETE
+              <span className="text-[10px] text-slate-400 block mt-1">
+                Must match <strong>PERMANENTLY DELETE</strong> in uppercase letters.
               </span>
             </div>
 
-            <div className="mt-6 flex justify-between items-center pt-4 border-t border-slate-100">
+            <div className="mt-6 flex justify-between items-center gap-3 pt-4 border-t border-slate-100">
               <Button
                 type="button"
                 variant="outline"
@@ -291,28 +298,17 @@ export const HardDeleteSchoolModal = ({ isOpen, onClose, school, onSuccess }) =>
               >
                 Back to Step 1
               </Button>
-
-              <div className="flex items-center gap-3">
-                <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={submitting}>
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  variant="danger"
-                  size="sm"
-                  icon={Trash2}
-                  loading={submitting}
-                  loadingText="Hard Deleting..."
-                  disabled={
-                    confirmPhrase.trim() !== 'PERMANENTLY DELETE' ||
-                    !captchaAnswer.trim() ||
-                    !captchaData ||
-                    submitting
-                  }
-                >
-                  Confirm & Hard Delete School Permanently
-                </Button>
-              </div>
+              <Button
+                type="submit"
+                variant="danger"
+                size="sm"
+                icon={Trash2}
+                loading={submitting}
+                loadingText="Purging Tenant..."
+                disabled={confirmPhrase.trim() !== 'PERMANENTLY DELETE' || !captchaAnswer.trim() || submitting}
+              >
+                Confirm Permanent Delete
+              </Button>
             </div>
           </form>
         )}

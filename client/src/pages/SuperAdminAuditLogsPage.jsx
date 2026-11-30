@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, RefreshCw, Eye } from 'lucide-react';
+import { Search, RefreshCw, Eye, ShieldCheck, FileText, Calendar, Filter, Code2 } from 'lucide-react';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -11,6 +11,7 @@ import { Spinner } from '../components/ui/Spinner.jsx';
 import { ModulePageHeader } from '../components/ui/ModulePageHeader.jsx';
 import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from '../components/ui/Table.jsx';
 import { Pagination } from '../components/ui/Pagination.jsx';
+import { TableSkeleton } from '../components/ui/Skeleton.jsx';
 import { adminService } from '../services/adminService.js';
 import { formatDateTime } from '../utils/formatters.js';
 
@@ -124,21 +125,21 @@ export const SuperAdminAuditLogsPage = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 font-sans">
       {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
 
       <ModulePageHeader
-        title="Audit Logs"
-        description="Immutable, read-only system audit trail recording platform activity, administrative events, and security logs."
+        title="System Audit Logs"
+        description="Immutable, read-only system audit trail recording platform security events, administrative updates, and lifecycle operations."
         actions={
           <Button variant="outline" size="sm" icon={RefreshCw} onClick={fetchAuditLogs}>
-            Refresh
+            Refresh Logs
           </Button>
         }
       />
 
-      {/* Read-Only Filter & Search Bar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
+      {/* Filter & Search Bar */}
+      <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-2xs">
         <form onSubmit={handleSearchSubmit} autoComplete="off" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
           <div className="lg:col-span-2">
             <Input
@@ -151,7 +152,7 @@ export const SuperAdminAuditLogsPage = () => {
 
           <div>
             <Select value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)}>
-              <option value="">All Modules / Entities</option>
+              <option value="">All Entities / Modules</option>
               <option value="School">School Module</option>
               <option value="SubscriptionPlan">Plans Module</option>
               <option value="SchoolSubscription">Subscriptions Module</option>
@@ -217,29 +218,27 @@ export const SuperAdminAuditLogsPage = () => {
 
       {/* Audit Logs Table */}
       {loading ? (
-        <div className="bg-white p-12 rounded-xl border border-slate-200 flex flex-col items-center justify-center">
-          <Spinner size="lg" label="Loading audit trail records..." />
-        </div>
+        <TableSkeleton rows={7} cols={8} />
       ) : (
         <>
-          <Table minWidth="min-w-[900px]">
-          <TableHeader>
+          <Table minWidth="min-w-[950px]">
+            <TableHeader>
               <TableRow>
                 <TableHead>Timestamp</TableHead>
-                <TableHead>User</TableHead>
+                <TableHead>Triggered By</TableHead>
                 <TableHead>Role</TableHead>
                 <TableHead>Action</TableHead>
                 <TableHead>Module / Entity</TableHead>
                 <TableHead>Target Entity</TableHead>
                 <TableHead>IP Address</TableHead>
-                <TableHead className="text-right">Result / Status</TableHead>
+                <TableHead className="text-right">Payload</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {logs.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-12 text-slate-500">
-                    No audit records matching search filter.
+                  <TableCell colSpan={8} className="text-center py-12 text-slate-400 text-xs">
+                    No audit records matching your search or filter criteria.
                   </TableCell>
                 </TableRow>
               ) : (
@@ -248,12 +247,14 @@ export const SuperAdminAuditLogsPage = () => {
                     <TableCell className="font-mono text-xs text-slate-500">{formatDateTime(log.createdAt)}</TableCell>
 
                     <TableCell className="font-bold text-slate-900 text-xs">
-                      {log.user?.name || 'System'}
-                      <span className="text-[10px] text-slate-400 font-mono block">{log.user?.email || '-'}</span>
+                      <span>{log.user?.name || 'System Auto'}</span>
+                      <span className="text-[10px] text-slate-400 font-mono block font-normal">{log.user?.email || '-'}</span>
                     </TableCell>
 
                     <TableCell className="font-semibold text-slate-700 text-xs">
-                      {log.user?.role || 'SYSTEM'}
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                        {log.user?.role || 'SYSTEM'}
+                      </span>
                     </TableCell>
 
                     <TableCell>{formatActionBadge(log.action)}</TableCell>
@@ -262,11 +263,11 @@ export const SuperAdminAuditLogsPage = () => {
 
                     <TableCell className="font-mono text-xs text-slate-600">
                       {log.school ? (
-                        <span>{log.school.name} ({log.school.code})</span>
+                        <span className="font-bold text-slate-800">{log.school.name} ({log.school.code})</span>
                       ) : log.entityId ? (
-                        <span>{log.entityId.slice(0, 8)}...</span>
+                        <span className="text-slate-500">{log.entityId.slice(0, 8)}...</span>
                       ) : (
-                        'Platform'
+                        <span className="text-slate-400">Platform</span>
                       )}
                     </TableCell>
 
@@ -303,25 +304,30 @@ export const SuperAdminAuditLogsPage = () => {
           isOpen={Boolean(selectedLog)}
           onClose={() => setSelectedLog(null)}
           title={`Audit Log Record — ${selectedLog.action}`}
+          size="lg"
         >
-          <div className="space-y-4 text-xs">
-            <div className="bg-slate-50 p-3.5 rounded-lg border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-4 text-xs font-sans">
+            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Triggered By</span>
-                <span className="font-bold text-slate-900">{selectedLog.user?.name || 'System Auto'}</span>
-                <span className="text-[10px] text-indigo-600 block">{selectedLog.user?.role}</span>
+                <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">Triggered By</span>
+                <span className="font-bold text-slate-900 text-sm block mt-0.5">{selectedLog.user?.name || 'System Auto'}</span>
+                <span className="text-[11px] text-indigo-600 font-mono font-semibold">{selectedLog.user?.email || selectedLog.user?.role}</span>
               </div>
 
               <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Timestamp</span>
-                <span className="font-mono text-slate-800">{formatDateTime(selectedLog.createdAt)}</span>
+                <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">Timestamp</span>
+                <span className="font-mono text-slate-800 font-semibold block mt-0.5">{formatDateTime(selectedLog.createdAt)}</span>
+                <span className="text-[11px] text-slate-500 font-mono">IP: {selectedLog.ipAddress || '127.0.0.1'}</span>
               </div>
             </div>
 
             {selectedLog.oldValues && (
               <div>
-                <span className="font-bold text-slate-700 block mb-1">State Before Action:</span>
-                <pre className="p-3 bg-slate-900 text-amber-300 rounded-lg font-mono text-[11px] overflow-x-auto">
+                <span className="font-bold text-slate-700 block mb-1.5 flex items-center gap-1.5">
+                  <Code2 className="w-3.5 h-3.5 text-amber-500" />
+                  <span>State Before Action (Previous Payload):</span>
+                </span>
+                <pre className="p-3.5 bg-slate-950 text-amber-300 rounded-xl font-mono text-[11px] overflow-x-auto border border-slate-800 leading-relaxed">
                   {JSON.stringify(selectedLog.oldValues, null, 2)}
                 </pre>
               </div>
@@ -329,8 +335,11 @@ export const SuperAdminAuditLogsPage = () => {
 
             {selectedLog.newValues && (
               <div>
-                <span className="font-bold text-slate-700 block mb-1">State After Action:</span>
-                <pre className="p-3 bg-slate-900 text-emerald-300 rounded-lg font-mono text-[11px] overflow-x-auto">
+                <span className="font-bold text-slate-700 block mb-1.5 flex items-center gap-1.5">
+                  <Code2 className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>State After Action (New Payload):</span>
+                </span>
+                <pre className="p-3.5 bg-slate-950 text-emerald-300 rounded-xl font-mono text-[11px] overflow-x-auto border border-slate-800 leading-relaxed">
                   {JSON.stringify(selectedLog.newValues, null, 2)}
                 </pre>
               </div>
@@ -338,7 +347,7 @@ export const SuperAdminAuditLogsPage = () => {
 
             <div className="flex justify-end pt-3 border-t border-slate-100">
               <Button variant="outline" size="sm" onClick={() => setSelectedLog(null)}>
-                Close
+                Close Inspector
               </Button>
             </div>
           </div>

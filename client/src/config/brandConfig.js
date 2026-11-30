@@ -8,6 +8,10 @@ export const BRAND_CONFIG = {
   companyName: 'NEXUMBYTE',
   poweredBy: 'Powered by NEXUMBYTE',
   productTagline: 'School Management Platform',
+  supportEmail: 'support@axomsetu.com',
+  supportPhone: '+91 98765 43210',
+  supportAddress: 'Guwahati, Assam, India',
+  website: 'https://axomsetu.com',
   metaTitle: 'AXOMSETU — School Management Platform',
   metaDescription:
     'AXOMSETU is a comprehensive school management platform for students, fees, attendance, staff, payroll, finance, reports and administration.',

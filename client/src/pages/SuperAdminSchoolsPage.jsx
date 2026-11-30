@@ -21,11 +21,12 @@ import {
   User,
   Lock,
   KeyRound,
+  RefreshCw,
 } from 'lucide-react';
 import { adminService } from '../services/adminService.js';
 import { subscriptionService } from '../services/subscriptionService.js';
 import { storage } from '../utils/storage.js';
-import { formatDate } from '../utils/formatters.js';
+import { formatDate, isSubscriptionExpired } from '../utils/formatters.js';
 import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from '../components/ui/Table.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
@@ -46,7 +47,6 @@ export const SuperAdminSchoolsPage = () => {
   const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0 });
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [planFilter, setPlanFilter] = useState('');
   const [trialFilter, setTrialFilter] = useState('');
   const [plansList, setPlansList] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -185,10 +185,6 @@ export const SuperAdminSchoolsPage = () => {
             list = list.filter((s) => !s.subscription?.plan?.isTrial && s.subscription?.plan?.code !== 'TRIAL' && !s.subscription?.planNameSnapshot?.toLowerCase().includes('trial'));
           }
 
-          if (planFilter) {
-            list = list.filter((s) => s.subscription?.plan?.id === planFilter || s.subscription?.plan?.name === planFilter);
-          }
-
           setSchools(list);
           if (res.pagination) {
             setPagination(res.pagination);
@@ -200,12 +196,12 @@ export const SuperAdminSchoolsPage = () => {
         setLoading(false);
       }
     },
-    [pagination.limit, pagination.page, search, statusFilter, trialFilter, planFilter]
+    [pagination.limit, pagination.page, search, statusFilter, trialFilter]
   );
 
   useEffect(() => {
     fetchSchools(1);
-  }, [search, statusFilter, trialFilter, planFilter]);
+  }, [search, statusFilter, trialFilter]);
 
   useEffect(() => {
     const loadPlans = async () => {
@@ -239,7 +235,7 @@ export const SuperAdminSchoolsPage = () => {
     window.dispatchEvent(new Event('school-context-changed'));
     setToast({
       type: 'success',
-      message: `Controlled School Context opened for ${school.name}.`,
+      message: `Switched into active School Context for ${school.name}.`,
     });
     navigate('/app');
   };
@@ -342,8 +338,8 @@ export const SuperAdminSchoolsPage = () => {
       {toast && <Toast type={toast.type} message={toast.message} onClose={() => setToast(null)} />}
 
       <ModulePageHeader
-        title="Schools"
-        description="Central platform directory for managing registered school tenants, subscription lifecycles, and user access."
+        title="Schools Directory"
+        description="Central platform repository for managing registered tenant schools, capacity limits, and access controls."
         actions={
           <Button variant="primary" size="sm" icon={Plus} onClick={() => setIsCreateModalOpen(true)}>
             Register School
@@ -351,54 +347,83 @@ export const SuperAdminSchoolsPage = () => {
         }
       />
 
-      {/* Compact Quick Stats & Filter Controls Bar */}
-      <div className="bg-white rounded-xl border border-slate-200 p-3 shadow-2xs space-y-3">
-        {/* Quick Filter Status Badges */}
-        <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-slate-100 text-xs font-semibold">
-          <span className="text-slate-400 font-bold uppercase text-[10px] tracking-wider mr-1">Directory Overview:</span>
-          <button
-            onClick={() => { setStatusFilter(''); setTrialFilter(''); }}
-            className={`px-2.5 py-1 rounded-lg border text-xs font-bold transition-colors ${!statusFilter && !trialFilter
-                ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
-                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+      {/* Segmented Filter Pills & Control Bar */}
+      <div className="bg-white rounded-xl border border-slate-200/90 p-3.5 shadow-2xs space-y-3">
+        {/* Quick Segmented Status Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-slate-400 font-extrabold uppercase text-[10px] tracking-wider mr-1 hidden sm:inline">
+              Filter By:
+            </span>
+            <button
+              onClick={() => {
+                setStatusFilter('');
+                setTrialFilter('');
+              }}
+              className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
+                !statusFilter && !trialFilter
+                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
               }`}
-          >
-            All Schools ({pagination.total || schools.length})
-          </button>
-          <button
-            onClick={() => { setStatusFilter('ACTIVE'); setTrialFilter(''); }}
-            className={`px-2.5 py-1 rounded-lg border text-xs font-bold transition-colors ${statusFilter === 'ACTIVE'
-                ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+            >
+              All Schools ({pagination.total || schools.length})
+            </button>
+            <button
+              onClick={() => {
+                setStatusFilter('ACTIVE');
+                setTrialFilter('');
+              }}
+              className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
+                statusFilter === 'ACTIVE'
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                  : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
               }`}
-          >
-            Active Status
-          </button>
-          <button
-            onClick={() => { setStatusFilter(''); setTrialFilter('TRIAL'); }}
-            className={`px-2.5 py-1 rounded-lg border text-xs font-bold transition-colors ${trialFilter === 'TRIAL'
-                ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
-                : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+            >
+              Active
+            </button>
+            <button
+              onClick={() => {
+                setStatusFilter('');
+                setTrialFilter('TRIAL');
+              }}
+              className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
+                trialFilter === 'TRIAL'
+                  ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
+                  : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
               }`}
-          >
-            Trial Mode
-          </button>
-          <button
-            onClick={() => { setStatusFilter('SUSPENDED'); setTrialFilter(''); }}
-            className={`px-2.5 py-1 rounded-lg border text-xs font-bold transition-colors ${statusFilter === 'SUSPENDED'
-                ? 'bg-rose-600 text-white border-rose-600 shadow-2xs'
-                : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+            >
+              Trial Mode
+            </button>
+            <button
+              onClick={() => {
+                setStatusFilter('SUSPENDED');
+                setTrialFilter('');
+              }}
+              className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer ${
+                statusFilter === 'SUSPENDED'
+                  ? 'bg-rose-600 text-white border-rose-600 shadow-2xs'
+                  : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
               }`}
+            >
+              Suspended
+            </button>
+          </div>
+
+          <button
+            onClick={() => fetchSchools(1)}
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
+            title="Refresh schools list"
           >
-            Suspended
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Refresh</span>
           </button>
         </div>
 
-        {/* Filter Inputs Grid */}
+        {/* Inputs Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           <div className="lg:col-span-2">
             <Input
-              placeholder="Search school name, code, email, or phone..."
+              placeholder="Search by school name, code, contact email, or phone..."
               icon={Search}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -416,7 +441,7 @@ export const SuperAdminSchoolsPage = () => {
 
           <div>
             <Select value={trialFilter} onChange={(e) => setTrialFilter(e.target.value)}>
-              <option value="">All Trial Statuses</option>
+              <option value="">All Billing Types</option>
               <option value="TRIAL">Trial Schools</option>
               <option value="NON_TRIAL">Paid Subscriptions</option>
             </Select>
@@ -429,43 +454,62 @@ export const SuperAdminSchoolsPage = () => {
         <TableSkeleton rows={8} cols={8} />
       ) : (
         <>
-          <Table minWidth="min-w-[900px]">
+          <Table minWidth="min-w-[950px]">
             <TableHeader>
               <TableRow>
-                <TableHead>School Name</TableHead>
-                <TableHead>Code / ID</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Subscription / Plan</TableHead>
-                <TableHead>Trial Status</TableHead>
+                <TableHead>School Name & Contact</TableHead>
+                <TableHead>Code</TableHead>
+                <TableHead>Operational Status</TableHead>
+                <TableHead>Plan & Capacity</TableHead>
+                <TableHead>Tier</TableHead>
                 <TableHead>Subscription Expiry</TableHead>
-                <TableHead>Registered Date</TableHead>
+                <TableHead>Registered</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {schools.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-12 text-slate-500">
-                    No schools found matching search or filter criteria.
+                  <TableCell colSpan={8} className="text-center py-12 text-slate-400 text-xs">
+                    No schools matching your search or filter criteria were found.
                   </TableCell>
                 </TableRow>
               ) : (
                 schools.map((sch) => {
                   const sub = sch.subscription;
-                  const isTrialPlan = sub?.plan?.isTrial || sub?.plan?.code === 'TRIAL' || sub?.planNameSnapshot?.toLowerCase().includes('trial');
+                  const isTrialPlan =
+                    sub?.plan?.isTrial ||
+                    sub?.plan?.code === 'TRIAL' ||
+                    sub?.planNameSnapshot?.toLowerCase().includes('trial');
                   const expiryDate = sub?.endDate ? new Date(sub.endDate) : null;
-                  const isExpired = expiryDate && expiryDate < new Date();
+                  const isExpired = sub?.status === 'EXPIRED' || (expiryDate && isSubscriptionExpired(sub.endDate));
 
                   return (
                     <TableRow key={sch.id}>
                       <TableCell className="font-bold text-slate-900">
-                        <Link to={`/admin/schools/${sch.id}`} className="hover:text-indigo-600">
-                          {sch.name}
+                        <Link
+                          to={`/admin/schools/${sch.id}`}
+                          className="hover:text-indigo-600 flex items-center gap-2 group"
+                        >
+                          <div className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center font-black text-xs shrink-0 border border-indigo-100 group-hover:bg-indigo-600 group-hover:text-white transition-all">
+                            {sch.name.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <span className="block truncate max-w-[200px] text-xs font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">
+                              {sch.name}
+                            </span>
+                            <span className="text-[10px] text-slate-400 block truncate font-normal">
+                              {sch.email || sch.phone || 'No direct contact'}
+                            </span>
+                          </div>
                         </Link>
-                        <span className="text-[10px] text-slate-400 block">{sch.email || sch.phone || '-'}</span>
                       </TableCell>
 
-                      <TableCell className="font-mono text-xs font-bold text-slate-700">{sch.code}</TableCell>
+                      <TableCell className="font-mono text-xs font-bold text-slate-700">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
+                          {sch.code}
+                        </span>
+                      </TableCell>
 
                       <TableCell>
                         {sch.status === 'ACTIVE' && (
@@ -486,9 +530,11 @@ export const SuperAdminSchoolsPage = () => {
                       </TableCell>
 
                       <TableCell className="text-xs font-semibold text-slate-800">
-                        {sub?.plan?.name || sub?.planNameSnapshot || 'No Plan'}
+                        <span className="font-bold text-slate-900 block truncate max-w-[170px]">
+                          {sub?.plan?.name || sub?.planNameSnapshot || 'No Plan'}
+                        </span>
                         {sub && (
-                          <span className="text-[10px] text-slate-400 block font-normal mt-0.5">
+                          <span className="text-[10px] text-indigo-600 block font-mono font-medium mt-0.5">
                             {sub?.maxStudentLimitSnapshot
                               ? `${sub.maxStudentLimitSnapshot} Students Limit`
                               : sub?.plan?.maxStudentLimit
@@ -502,11 +548,11 @@ export const SuperAdminSchoolsPage = () => {
 
                       <TableCell>
                         {isTrialPlan ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">
                             TRIAL
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200">
                             PAID
                           </span>
                         )}
@@ -518,7 +564,7 @@ export const SuperAdminSchoolsPage = () => {
                             {formatDate(expiryDate)}
                           </span>
                         ) : (
-                          '-'
+                          <span className="text-slate-400">-</span>
                         )}
                       </TableCell>
 
@@ -530,7 +576,7 @@ export const SuperAdminSchoolsPage = () => {
                         <Dropdown
                           align="right"
                           trigger={
-                            <button className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors">
+                            <button className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer">
                               <MoreVertical className="w-4 h-4" />
                             </button>
                           }
@@ -612,155 +658,178 @@ export const SuperAdminSchoolsPage = () => {
           setShowPassword(false);
         }}
         size="lg"
-        title="Register School"
+        title="Register New Tenant School"
       >
-        <form onSubmit={handleCreateSubmit} autoComplete="off" className="space-y-4">
-          <Input
-            label="School Name *"
-            icon={Building2}
-            required
-            minLength={2}
-            maxLength={100}
-            placeholder="Enter School Name"
-            value={createForm.name}
-            onChange={(e) => {
-              setCreateForm({ ...createForm, name: e.target.value });
-              if (createErrors.name) setCreateErrors({ ...createErrors, name: null });
-            }}
-            error={createErrors.name}
-          />
+        <form onSubmit={handleCreateSubmit} autoComplete="off" className="space-y-4 text-xs font-sans">
+          {/* Section 1: Institution Details */}
+          <div className="space-y-3">
+            <h4 className="text-[10px] font-extrabold uppercase text-slate-400 tracking-wider border-b border-slate-100 pb-1 flex items-center justify-between">
+              <span>1. School Identity & Location</span>
+              <span className="text-slate-400 font-normal">Tenant Details</span>
+            </h4>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
-              label="Email Address *"
-              icon={Mail}
-              type="email"
-              required
-              maxLength={100}
-              placeholder="Enter Email Address"
-              value={createForm.email}
-              onChange={(e) => {
-                setCreateForm({ ...createForm, email: e.target.value });
-                if (createErrors.email) setCreateErrors({ ...createErrors, email: null });
-              }}
-              error={createErrors.email}
-            />
-            <Input
-              label="Phone Number *"
-              icon={Phone}
-              required
-              maxLength={10}
-              placeholder="Enter Phone Number"
-              value={createForm.phone}
-              onChange={(e) => {
-                setCreateForm({ ...createForm, phone: e.target.value });
-                if (createErrors.phone) setCreateErrors({ ...createErrors, phone: null });
-              }}
-              error={createErrors.phone}
-            />
-          </div>
-
-          <Input
-            label="Address"
-            icon={MapPin}
-            minLength={3}
-            maxLength={300}
-            placeholder="Enter Address"
-            value={createForm.address}
-            onChange={(e) => {
-              setCreateForm({ ...createForm, address: e.target.value });
-              if (createErrors.address) setCreateErrors({ ...createErrors, address: null });
-            }}
-            error={createErrors.address}
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Input
-              label="Owner Name *"
-              icon={User}
+              label="School Name *"
+              icon={Building2}
               required
               minLength={2}
               maxLength={100}
-              placeholder="Enter Owner Name"
-              value={createForm.adminName}
+              placeholder="e.g. St. Xavier International Academy"
+              value={createForm.name}
               onChange={(e) => {
-                setCreateForm({ ...createForm, adminName: e.target.value, ownerName: e.target.value });
-                if (createErrors.adminName) setCreateErrors({ ...createErrors, adminName: null });
+                setCreateForm({ ...createForm, name: e.target.value });
+                if (createErrors.name) setCreateErrors({ ...createErrors, name: null });
               }}
-              error={createErrors.adminName}
+              error={createErrors.name}
             />
 
-            <div className="space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">
-                  Password <span className="text-rose-500">*</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={generateRandomPassword}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 transition-colors cursor-pointer"
-                >
-                  <KeyRound className="w-3 h-3" />
-                  Generate
-                </button>
-              </div>
-
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
-                type={showPassword ? 'text' : 'password'}
+                label="Email Address *"
+                icon={Mail}
+                type="email"
                 required
-                minLength={8}
                 maxLength={100}
-                icon={Lock}
-                placeholder="Enter Password"
-                value={createForm.adminPassword}
+                placeholder="contact@school.com"
+                value={createForm.email}
                 onChange={(e) => {
-                  setCreateForm({ ...createForm, adminPassword: e.target.value, password: e.target.value });
-                  if (createErrors.adminPassword) setCreateErrors({ ...createErrors, adminPassword: null });
+                  setCreateForm({ ...createForm, email: e.target.value });
+                  if (createErrors.email) setCreateErrors({ ...createErrors, email: null });
                 }}
-                error={createErrors.adminPassword}
-                endElement={
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="p-1 rounded text-slate-400 hover:text-slate-600 focus:outline-none transition-colors cursor-pointer"
-                    title={showPassword ? 'Hide password' : 'Show password'}
-                    tabIndex={-1}
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                }
+                error={createErrors.email}
+              />
+              <Input
+                label="Phone Number *"
+                icon={Phone}
+                required
+                maxLength={10}
+                placeholder="10-digit mobile number"
+                value={createForm.phone}
+                onChange={(e) => {
+                  setCreateForm({ ...createForm, phone: e.target.value });
+                  if (createErrors.phone) setCreateErrors({ ...createErrors, phone: null });
+                }}
+                error={createErrors.phone}
               />
             </div>
+
+            <Input
+              label="Address"
+              icon={MapPin}
+              minLength={3}
+              maxLength={300}
+              placeholder="Full postal address with city and pincode"
+              value={createForm.address}
+              onChange={(e) => {
+                setCreateForm({ ...createForm, address: e.target.value });
+                if (createErrors.address) setCreateErrors({ ...createErrors, address: null });
+              }}
+              error={createErrors.address}
+            />
           </div>
 
-          {/* Automatic Free Trial & Student Limit Banner */}
-          <div className="p-3 bg-amber-50/70 border border-amber-200/80 rounded-xl flex items-start gap-2.5 text-xs text-amber-900">
-            <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <div className="flex-1">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-amber-950">Free Trial Plan Automatically Applied</span>
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-200/80 text-amber-900 border border-amber-300/60">
-                  {trialPlan?.maxStudentLimit ? `${trialPlan.maxStudentLimit} Students Limit` : 'Dynamic Trial Limit'}
-                </span>
+          {/* Section 2: Owner Account Credentials */}
+          <div className="space-y-3 pt-2">
+            <h4 className="text-[10px] font-extrabold uppercase text-slate-400 tracking-wider border-b border-slate-100 pb-1 flex items-center justify-between">
+              <span>2. Primary School Owner Account</span>
+              <span className="text-slate-400 font-normal">Initial login credentials</span>
+            </h4>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Owner Full Name *"
+                icon={User}
+                required
+                minLength={2}
+                maxLength={100}
+                placeholder="Principal / Director Name"
+                value={createForm.adminName}
+                onChange={(e) => {
+                  setCreateForm({ ...createForm, adminName: e.target.value, ownerName: e.target.value });
+                  if (createErrors.adminName) setCreateErrors({ ...createErrors, adminName: null });
+                }}
+                error={createErrors.adminName}
+              />
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+                    Owner Password <span className="text-rose-500">*</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={generateRandomPassword}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 hover:text-indigo-700 transition-colors cursor-pointer"
+                  >
+                    <KeyRound className="w-3 h-3" />
+                    <span>Auto Generate</span>
+                  </button>
+                </div>
+
+                <Input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  maxLength={100}
+                  icon={Lock}
+                  placeholder="Min 8 characters password"
+                  value={createForm.adminPassword}
+                  onChange={(e) => {
+                    setCreateForm({ ...createForm, adminPassword: e.target.value, password: e.target.value });
+                    if (createErrors.adminPassword) setCreateErrors({ ...createErrors, adminPassword: null });
+                  }}
+                  error={createErrors.adminPassword}
+                  endElement={
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="p-1 rounded text-slate-400 hover:text-slate-600 focus:outline-none transition-colors cursor-pointer"
+                      title={showPassword ? 'Hide password' : 'Show password'}
+                      tabIndex={-1}
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  }
+                />
               </div>
-              <p className="text-amber-800/90 text-[11px] mt-0.5">
-                New school will automatically receive a 30-Day Free Trial with an active student capacity of {trialStudentLimit} students as per the Trial plan. You can optionally override this limit below.
-              </p>
             </div>
           </div>
 
-          <Input
-            label={`Custom Student Limit (Optional - defaults to Trial plan: ${trialStudentLimit})`}
-            type="number"
-            min={1}
-            max={50000}
-            placeholder={`Auto: ${trialStudentLimit} students`}
-            value={createForm.maxStudentLimit}
-            onChange={(e) => setCreateForm({ ...createForm, maxStudentLimit: e.target.value })}
-            helperText="Leave empty to automatically apply the active Trial plan student limit."
-          />
+          {/* Section 3: Trial & Student Capacity */}
+          <div className="space-y-3 pt-2">
+            <h4 className="text-[10px] font-extrabold uppercase text-slate-400 tracking-wider border-b border-slate-100 pb-1">
+              3. Trial Subscription & Capacity Limit
+            </h4>
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
+            {/* Trial Info Banner */}
+            <div className="p-3 bg-amber-50/80 border border-amber-200/90 rounded-xl flex items-start gap-2.5 text-xs text-amber-900">
+              <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-amber-950">Free Trial Plan Automatically Applied</span>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-200/80 text-amber-900 border border-amber-300/60">
+                    {trialPlan?.maxStudentLimit ? `${trialPlan.maxStudentLimit} Students Limit` : 'Dynamic Trial Limit'}
+                  </span>
+                </div>
+                <p className="text-amber-800/90 text-[11px] mt-0.5 leading-relaxed">
+                  New schools automatically start with a 30-Day Free Trial and {trialStudentLimit} active student capacity. You can optionally set a custom limit below.
+                </p>
+              </div>
+            </div>
+
+            <Input
+              label={`Custom Student Limit (Optional - defaults to Trial plan: ${trialStudentLimit})`}
+              type="number"
+              min={1}
+              max={50000}
+              placeholder={`Auto: ${trialStudentLimit} students`}
+              value={createForm.maxStudentLimit}
+              onChange={(e) => setCreateForm({ ...createForm, maxStudentLimit: e.target.value })}
+              helperText="Leave empty to use active Trial plan capacity."
+            />
+          </div>
+
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100">
             <Button
               type="button"
               variant="outline"
@@ -787,27 +856,26 @@ export const SuperAdminSchoolsPage = () => {
         </form>
       </Modal>
 
-      {/* Suspend School Confirmation Dialog Modal */}
+      {/* Suspend School Modal */}
       <Modal
         isOpen={isSuspendModalOpen}
         onClose={() => setIsSuspendModalOpen(false)}
-        title={`Suspend School — ${selectedSchool?.name}`}
+        title={`Suspend School: ${selectedSchool?.name}`}
       >
-        <form onSubmit={handleSuspendSubmit} autoComplete="off" className="space-y-4">
-          <div className="bg-rose-50 border border-rose-200 text-rose-800 p-3 rounded-lg text-xs leading-relaxed">
-            <strong>Warning:</strong> Suspending this school will restrict school admin and staff logins.
-            All tenant records, financial ledgers, and student data remain preserved.
+        <form onSubmit={handleSuspendSubmit} autoComplete="off" className="space-y-4 text-xs font-sans">
+          <div className="bg-rose-50 border border-rose-200 text-rose-800 p-3.5 rounded-xl leading-relaxed space-y-1">
+            <strong>Warning:</strong> Suspending this school blocks school administrators and staff from accessing their dashboard. All school data, records, and student profiles remain completely preserved.
           </div>
 
           <Input
             label="Reason for Suspension *"
-            placeholder="e.g. Overdue subscription payment"
+            placeholder="e.g. Overdue subscription payment or compliance issue"
             required
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
 
-          <div className="mt-6 flex justify-end gap-3 pt-4 border-t border-slate-100">
+          <div className="mt-6 flex justify-end gap-2.5 pt-4 border-t border-slate-100">
             <Button type="button" variant="outline" size="sm" onClick={() => setIsSuspendModalOpen(false)} disabled={submitting}>
               Cancel
             </Button>
@@ -818,18 +886,18 @@ export const SuperAdminSchoolsPage = () => {
         </form>
       </Modal>
 
-      {/* Activate School Confirmation Dialog Modal */}
+      {/* Activate School Modal */}
       <Modal
         isOpen={isActivateModalOpen}
         onClose={() => setIsActivateModalOpen(false)}
-        title={`Activate Access — ${selectedSchool?.name}`}
+        title={`Activate School Access: ${selectedSchool?.name}`}
       >
-        <div className="space-y-4">
-          <p className="text-xs text-slate-600 leading-relaxed">
-            Activating <strong>{selectedSchool?.name}</strong> will restore full login access for school administrators and staff.
+        <div className="space-y-4 text-xs font-sans">
+          <p className="text-slate-600 leading-relaxed">
+            Reactivating <strong>{selectedSchool?.name}</strong> will restore full login access for school administrators and staff immediately.
           </p>
 
-          <div className="mt-6 flex justify-end gap-3 pt-4 border-t border-slate-100">
+          <div className="mt-6 flex justify-end gap-2.5 pt-4 border-t border-slate-100">
             <Button type="button" variant="outline" size="sm" onClick={() => setIsActivateModalOpen(false)} disabled={submitting}>
               Cancel
             </Button>
@@ -840,7 +908,7 @@ export const SuperAdminSchoolsPage = () => {
               loadingText="Activating..."
               onClick={handleActivateSubmit}
             >
-              Confirm Activate Access
+              Confirm Reactivation
             </Button>
           </div>
         </div>

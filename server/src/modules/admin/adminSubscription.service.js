@@ -1,6 +1,11 @@
 import { prisma } from '../../config/prisma.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { calculateSubscriptionEndDate } from '../../utils/subscriptionUtils.js';
+import {
+  calculateSubscriptionEndDate,
+  syncExpiredSubscriptions,
+  isSubscriptionExpired,
+  parseSubscriptionDate,
+} from '../../utils/subscriptionUtils.js';
 import { memoryCache } from '../../utils/cache.js';
 
 /**
@@ -18,6 +23,7 @@ export const listPlans = async () => {
  * Super Admin: Get subscription details by ID.
  */
 export const getSubscriptionById = async (id) => {
+  await syncExpiredSubscriptions();
   const sub = await prisma.schoolSubscription.findUnique({
     where: { id },
     include: {
@@ -517,7 +523,7 @@ export const extendSubscription = async (subscriptionId, { addDays, newEndDate, 
 
   let targetEndDate = new Date(subscription.endDate);
   if (newEndDate) {
-    targetEndDate = new Date(newEndDate);
+    targetEndDate = parseSubscriptionDate(newEndDate) || new Date(newEndDate);
   } else if (addDays) {
     targetEndDate.setDate(targetEndDate.getDate() + Number(addDays));
   } else {
@@ -528,7 +534,7 @@ export const extendSubscription = async (subscriptionId, { addDays, newEndDate, 
     where: { id: subscriptionId },
     data: {
       endDate: targetEndDate,
-      status: targetEndDate > new Date() ? 'ACTIVE' : subscription.status,
+      status: isSubscriptionExpired(targetEndDate) ? 'EXPIRED' : 'ACTIVE',
       remarks: subscription.remarks ? `${subscription.remarks} | Extends: ${reason}` : `Extension: ${reason}`,
     },
   });
@@ -592,10 +598,10 @@ export const createManualSubscription = async (schoolId, data, adminId) => {
     }
   }
 
-  const start = startDate ? new Date(startDate) : new Date();
+  const start = startDate ? (parseSubscriptionDate(startDate) || new Date(startDate)) : new Date();
   let end = null;
   if (endDate) {
-    end = new Date(endDate);
+    end = parseSubscriptionDate(endDate) || new Date(endDate);
   } else if (durationMonths && Number(durationMonths) > 0) {
     end = new Date(start);
     end.setMonth(end.getMonth() + parseInt(durationMonths, 10));
@@ -655,7 +661,7 @@ export const createManualSubscription = async (schoolId, data, adminId) => {
         finalPriceSnapshot: finalPrice,
         maxStudentLimitSnapshot: defaultLimit,
         isEnterpriseSnapshot: Boolean(isEnterprise) || (targetPlan?.type === 'ENTERPRISE'),
-        status: 'ACTIVE',
+        status: isSubscriptionExpired(end) ? 'EXPIRED' : 'ACTIVE',
         startDate: start,
         endDate: end,
         paymentStatus: 'PAID',
@@ -728,10 +734,18 @@ export const updateSubscriptionDetails = async (subscriptionId, data, adminId) =
     updateData.finalPriceSnapshot = Number(finalPrice);
   }
   if (endDate !== undefined && endDate !== '') {
-    updateData.endDate = new Date(endDate);
+    const parsedEnd = parseSubscriptionDate(endDate) || new Date(endDate);
+    updateData.endDate = parsedEnd;
+    if (!status) {
+      updateData.status = isSubscriptionExpired(parsedEnd) ? 'EXPIRED' : (existing.status === 'EXPIRED' ? 'ACTIVE' : existing.status);
+    }
   }
   if (status) {
-    updateData.status = status;
+    if (status === 'ACTIVE' && updateData.endDate && isSubscriptionExpired(updateData.endDate)) {
+      updateData.status = 'EXPIRED';
+    } else {
+      updateData.status = status;
+    }
   }
   if (remarks !== undefined) {
     updateData.remarks = remarks;
@@ -768,6 +782,7 @@ export const updateSubscriptionDetails = async (subscriptionId, data, adminId) =
  * Super Admin: List all subscriptions across schools.
  */
 export const listAllSubscriptions = async ({ page = 1, limit = 20, status, search }) => {
+  await syncExpiredSubscriptions();
   const numPage = Math.max(1, parseInt(page, 10) || 1);
   const numLimit = Math.max(1, parseInt(limit, 10) || 20);
 

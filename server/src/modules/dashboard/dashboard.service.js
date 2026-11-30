@@ -2,6 +2,7 @@ import { prisma } from '../../config/prisma.js';
 import { Prisma } from '@prisma/client';
 import { memoryCache } from '../../utils/cache.js';
 import { getISTDayBounds, parseDateOnlyToUtc } from '../../utils/dateUtils.js';
+import { isSubscriptionExpired, calculateRemainingSubscriptionDays } from '../../utils/subscriptionUtils.js';
 
 export const dashboardService = {
   /**
@@ -193,10 +194,15 @@ export const dashboardService = {
       // Calculate subscription metrics
       let subscriptionWidget = null;
       if (latestSubscription) {
-        const subEndDate = latestSubscription.endDate ? new Date(latestSubscription.endDate) : null;
-        const diffTime = subEndDate ? subEndDate.getTime() - now.getTime() : 0;
-        const remainingDays = subEndDate ? Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24))) : 0;
-        const isExpired = latestSubscription.status === 'EXPIRED' || !subEndDate || remainingDays === 0 || subEndDate < now;
+        const remainingDays = calculateRemainingSubscriptionDays(latestSubscription.endDate);
+        const isExpired = latestSubscription.status === 'EXPIRED' || isSubscriptionExpired(latestSubscription.endDate);
+
+        if (latestSubscription.id && latestSubscription.status === 'ACTIVE' && isExpired) {
+          prisma.schoolSubscription.update({
+            where: { id: latestSubscription.id },
+            data: { status: 'EXPIRED' },
+          }).catch((err) => console.error('[Dashboard Auto-Expire Error]:', err.message));
+        }
 
         subscriptionWidget = {
           id: latestSubscription.id,

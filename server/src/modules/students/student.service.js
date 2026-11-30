@@ -8,6 +8,7 @@ import { ensureFeeCharge } from '../fees/fee-creation.service.js';
 import { memoryCache } from '../../utils/cache.js';
 import { parseDateOnlyToUtc } from '../../utils/dateUtils.js';
 import { processHostelExitForStudent } from '../hostel/hostel.service.js';
+import { isSubscriptionExpired } from '../../utils/subscriptionUtils.js';
 
 /**
  * Generic helper to determine if a student is operationally active.
@@ -156,7 +157,7 @@ export const createStudent = async (schoolId, data, actorUserId, actorRole) => {
 
     const studentLimit = activeSub?.maxStudentLimitSnapshot ?? activeSub?.plan?.maxStudentLimit ?? null;
 
-    if (activeSub && studentLimit !== null && studentLimit > 0) {
+    if (activeSub && !isSubscriptionExpired(activeSub.endDate) && studentLimit !== null && studentLimit > 0) {
       const activeCount = await tx.student.count({
         where: { schoolId, status: 'ACTIVE' },
       });
@@ -1264,7 +1265,7 @@ export const updateStudentStatus = async (schoolId, studentId, statusOrPayload, 
 
       const studentLimit = activeSub?.maxStudentLimitSnapshot ?? activeSub?.plan?.maxStudentLimit ?? null;
 
-      if (activeSub && studentLimit !== null && studentLimit > 0) {
+      if (activeSub && !isSubscriptionExpired(activeSub.endDate) && studentLimit !== null && studentLimit > 0) {
         const activeCount = await tx.student.count({
           where: { schoolId, status: 'ACTIVE' },
         });

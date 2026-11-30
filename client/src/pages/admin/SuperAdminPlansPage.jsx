@@ -80,27 +80,32 @@ export const SuperAdminPlansPage = () => {
     new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val || 0);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {toast && <Toast type={toast.type} message={toast.message} onClose={() => setToast(null)} />}
 
       <ModulePageHeader
         title="Subscription Plans"
-        description="Manage platform subscription tiers, student limits, pricing, and duplicate plans to create new variants."
+        description="Configure tier structures, billing cycles, pricing, active student limits, and feature entitlements."
         actions={
-          <Button variant="primary" icon={Plus} onClick={() => navigate('/admin/plans/new')}>
+          <Button variant="primary" size="sm" icon={Plus} onClick={() => navigate('/admin/plans/new')}>
             Create Plan
           </Button>
         }
       />
 
-      {/* Filter Bar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-2xs">
-        <div className="w-full sm:w-64">
-          <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-            <option value="">All Statuses</option>
-            <option value="ACTIVE">Active Plans Only</option>
-            <option value="INACTIVE">Inactive Plans Only</option>
-          </Select>
+      {/* Filter and Overview Bar */}
+      <div className="bg-white p-3.5 rounded-xl border border-slate-200/90 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="w-full sm:w-56">
+            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="">All Plan Statuses</option>
+              <option value="ACTIVE">Active Plans Only</option>
+              <option value="INACTIVE">Inactive Plans Only</option>
+            </Select>
+          </div>
+          <span className="text-xs text-slate-400 font-medium hidden md:inline">
+            Showing {plans.length} total plan tier{plans.length === 1 ? '' : 's'}
+          </span>
         </div>
 
         <Button variant="outline" size="sm" icon={RefreshCw} onClick={fetchPlans}>
@@ -113,15 +118,15 @@ export const SuperAdminPlansPage = () => {
         <TableSkeleton rows={5} cols={8} />
       ) : (
         <>
-          <Table minWidth="min-w-[850px]">
+          <Table minWidth="min-w-[900px]">
             <TableHeader>
               <TableRow>
-                <TableHead>Plan Name</TableHead>
-                <TableHead className="text-center">Disp. Order</TableHead>
-                <TableHead>Price</TableHead>
+                <TableHead>Plan Tier & Code</TableHead>
+                <TableHead className="text-center">Order</TableHead>
+                <TableHead>Pricing (Net / Mo)</TableHead>
                 <TableHead>Billing Cycle</TableHead>
                 <TableHead>Student Limit</TableHead>
-                <TableHead>Trial Period</TableHead>
+                <TableHead>Trial Mode</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -129,113 +134,125 @@ export const SuperAdminPlansPage = () => {
             <TableBody>
               {plans.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-12 text-slate-500">
-                    No plans found. Click "Create Plan" to define a subscription plan.
+                  <TableCell colSpan={8} className="text-center py-12 text-slate-400 text-xs">
+                    No subscription plans found. Click "Create Plan" to define your first subscription tier.
                   </TableCell>
                 </TableRow>
               ) : (
-                plans.map((p) => (
-                  <TableRow key={p.id}>
-                    <TableCell className="font-bold text-slate-900">
-                      <div className="flex items-center gap-2">
-                        <span>{p.name}</span>
-                        {p.isEnterprise && (
-                          <span className="px-2 py-0.5 rounded text-[9px] font-extrabold bg-purple-100 text-purple-800 border border-purple-200">
-                            ENTERPRISE
+                plans.map((p) => {
+                  const monthlyPrice = calculateMonthlyPrice(p);
+                  return (
+                    <TableRow key={p.id}>
+                      <TableCell className="font-bold text-slate-900">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-slate-900">{p.name}</span>
+                          {p.isEnterprise && (
+                            <span className="px-2 py-0.5 rounded text-[9px] font-black bg-purple-100 text-purple-800 border border-purple-200 uppercase">
+                              ENTERPRISE
+                            </span>
+                          )}
+                          {p.isTrial && (
+                            <span className="px-2 py-0.5 rounded text-[9px] font-black bg-amber-100 text-amber-800 border border-amber-200 uppercase">
+                              TRIAL
+                            </span>
+                          )}
+                          {p.badge && (
+                            <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                              {p.badge}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-slate-400 font-mono block mt-0.5">{p.code}</span>
+                      </TableCell>
+
+                      <TableCell className="text-center font-bold text-slate-700 font-mono text-xs">
+                        {p.displayOrder ?? 0}
+                      </TableCell>
+
+                      <TableCell className="font-bold text-slate-900 font-mono text-xs">
+                        <div>
+                          <span>{formatCurrency(p.finalPrice)}</span>
+                          {p.basePrice > p.finalPrice && (
+                            <span className="text-[10px] text-slate-400 line-through ml-1.5 font-normal">
+                              {formatCurrency(p.basePrice)}
+                            </span>
+                          )}
+                        </div>
+                        {monthlyPrice > 0 && (
+                          <div className="text-[10px] text-indigo-600 font-sans font-medium mt-0.5">
+                            {formatCurrency(monthlyPrice)}/mo
+                          </div>
+                        )}
+                      </TableCell>
+
+                      <TableCell className="text-slate-700 text-xs font-semibold">
+                        {p.type} ({p.durationValue} {p.durationUnit.toLowerCase()}{p.durationValue > 1 ? 's' : ''})
+                      </TableCell>
+
+                      <TableCell className="text-xs">
+                        {p.maxStudentLimit ? (
+                          <span className="inline-flex items-center gap-1 font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100 font-mono text-[11px]">
+                            <Users className="w-3 h-3 text-indigo-600" />
+                            {p.maxStudentLimit} Students
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-slate-600 bg-slate-100 px-2 py-0.5 rounded font-mono text-[11px]">
+                            Unlimited
                           </span>
                         )}
-                        {p.isTrial && (
-                          <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800">
-                            TRIAL
+                      </TableCell>
+
+                      <TableCell className="text-xs">
+                        {p.isTrial ? (
+                          <span className="text-amber-800 font-bold text-[11px] bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                            Yes ({p.durationValue} {p.durationUnit.toLowerCase()})
                           </span>
+                        ) : (
+                          <span className="text-slate-400 font-mono text-[11px]">No</span>
                         )}
-                      </div>
-                      <span className="text-[10px] text-slate-400 font-mono block">{p.code}</span>
-                    </TableCell>
+                      </TableCell>
 
-                    <TableCell className="text-center font-bold text-slate-700 font-mono text-xs">
-                      {p.displayOrder ?? 0}
-                    </TableCell>
+                      <TableCell>
+                        <Badge variant={p.isActive ? 'success' : 'neutral'}>{p.isActive ? 'ACTIVE' : 'INACTIVE'}</Badge>
+                      </TableCell>
 
-                    <TableCell className="font-bold text-slate-900 font-mono text-xs">
-                      <div>
-                        {formatCurrency(p.finalPrice)}
-                        {p.basePrice > p.finalPrice && (
-                          <span className="text-[10px] text-slate-400 line-through ml-1">
-                            {formatCurrency(p.basePrice)}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[10px] text-indigo-600 font-sans font-medium mt-0.5">
-                        {formatCurrency(calculateMonthlyPrice(p))}/month
-                      </div>
-                    </TableCell>
-
-                    <TableCell className="text-slate-700 text-xs font-semibold">
-                      {p.type} ({p.durationValue} {p.durationUnit.toLowerCase()}{p.durationValue > 1 ? 's' : ''})
-                    </TableCell>
-
-                    <TableCell className="text-xs">
-                      {p.maxStudentLimit ? (
-                        <span className="inline-flex items-center gap-1 font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-md border border-indigo-100 font-mono">
-                          <Users className="w-3 h-3 text-indigo-600" />
-                          {p.maxStudentLimit} Active Students
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-slate-600 bg-slate-100 px-2 py-0.5 rounded font-mono text-[11px]">
-                          Unlimited
-                        </span>
-                      )}
-                    </TableCell>
-
-                    <TableCell className="text-xs">
-                      {p.isTrial ? (
-                        <span className="text-amber-700 font-bold">Yes ({p.durationValue} {p.durationUnit.toLowerCase()})</span>
-                      ) : (
-                        <span className="text-slate-500">No</span>
-                      )}
-                    </TableCell>
-
-                    <TableCell>
-                      <Badge variant={p.isActive ? 'success' : 'neutral'}>{p.isActive ? 'ACTIVE' : 'INACTIVE'}</Badge>
-                    </TableCell>
-
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          icon={Copy}
-                          onClick={() => navigate('/admin/plans/new', { state: { copyPlan: p } })}
-                          title="Copy Plan to Create New Variant"
-                        />
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          icon={Edit2}
-                          onClick={() => navigate(`/admin/plans/${p.id}/edit`)}
-                          title="Edit Plan"
-                        />
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          icon={Power}
-                          className={p.isActive ? 'text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:bg-emerald-50'}
-                          onClick={() => handleToggleStatus(p)}
-                          title={p.isActive ? 'Deactivate Plan' : 'Activate Plan'}
-                        />
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          icon={Trash2}
-                          className="text-rose-600 hover:bg-rose-50"
-                          onClick={() => setDeletingPlan(p)}
-                          title="Delete Plan"
-                        />
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            icon={Copy}
+                            onClick={() => navigate('/admin/plans/new', { state: { copyPlan: p } })}
+                            title="Copy Plan to Create New Variant"
+                          />
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            icon={Edit2}
+                            onClick={() => navigate(`/admin/plans/${p.id}/edit`)}
+                            title="Edit Plan"
+                          />
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            icon={Power}
+                            className={p.isActive ? 'text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:bg-emerald-50'}
+                            onClick={() => handleToggleStatus(p)}
+                            title={p.isActive ? 'Deactivate Plan' : 'Activate Plan'}
+                          />
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            icon={Trash2}
+                            className="text-rose-600 hover:bg-rose-50"
+                            onClick={() => setDeletingPlan(p)}
+                            title="Delete Plan"
+                          />
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
               )}
             </TableBody>
           </Table>

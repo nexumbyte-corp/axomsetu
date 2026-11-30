@@ -1,16 +1,21 @@
 import { prisma } from '../../config/prisma.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { getPaymentProvider } from '../../services/paymentProvider.js';
 import { memoryCache } from '../../utils/cache.js';
 import { approvePayment } from '../admin/adminSubscription.service.js';
 import razorpayService from '../razorpay/razorpay.service.js';
 import { env } from '../../config/env.js';
+import {
+  isSubscriptionExpired,
+  calculateRemainingSubscriptionDays,
+  syncExpiredSubscriptions,
+} from '../../utils/subscriptionUtils.js';
 
 /**
  * Get current active or latest subscription for a school.
  * Cached for 30 seconds to speed up routing & checks.
  */
 export const getCurrentSubscription = async (schoolId) => {
+  await syncExpiredSubscriptions();
   const cacheKey = `subscription:current:${schoolId}`;
   return await memoryCache.getOrSet(cacheKey, async () => {
     const latestSubscription = await prisma.schoolSubscription.findFirst({
@@ -43,18 +48,21 @@ export const getCurrentSubscription = async (schoolId) => {
       };
     }
 
-    const now = new Date();
-    const endDate = latestSubscription.endDate ? new Date(latestSubscription.endDate) : null;
-    const diffTime = endDate ? endDate.getTime() - now.getTime() : 0;
-    const rawDays = endDate ? Math.ceil(diffTime / (1000 * 60 * 60 * 24)) : 0;
-    const remainingDays = Math.max(0, rawDays);
+    const endDate = latestSubscription.endDate;
+    const isExpired = isSubscriptionExpired(endDate);
+    const remainingDays = calculateRemainingSubscriptionDays(endDate);
 
     let status = latestSubscription.status;
-    if (status === 'EXPIRED' || status === 'SUSPENDED' || status === 'CANCELLED') {
-      // Keep explicit expired/suspended/cancelled status
-    } else if (!endDate || remainingDays === 0 || endDate < now) {
-      if (status === 'ACTIVE') {
-        status = 'EXPIRED';
+    if (status === 'SUSPENDED' || status === 'CANCELLED') {
+      // Keep explicit suspended/cancelled status
+    } else if (isExpired) {
+      status = 'EXPIRED';
+      if (latestSubscription.status === 'ACTIVE') {
+        // Auto-persist EXPIRED status to database
+        await prisma.schoolSubscription.update({
+          where: { id: latestSubscription.id },
+          data: { status: 'EXPIRED' },
+        }).catch((err) => console.error('[Subscription Auto-Expire Error]:', err.message));
       }
     }
 
@@ -229,12 +237,11 @@ export const submitPurchaseRequest = async (schoolId, data, actorUserId) => {
     include: { plan: true },
   });
 
-  const now = new Date();
   if (
     currentSub &&
     currentSub.status === 'ACTIVE' &&
     currentSub.endDate &&
-    new Date(currentSub.endDate) > now &&
+    !isSubscriptionExpired(currentSub.endDate) &&
     (currentSub.isEnterpriseSnapshot || currentSub.plan?.isEnterprise || currentSub.plan?.type === 'ENTERPRISE')
   ) {
     throw ApiError.badRequest(
@@ -446,6 +453,7 @@ export const getSchoolPaymentRequests = async (schoolId) => {
  * Get subscription history for school.
  */
 export const getSchoolSubscriptionHistory = async (schoolId) => {
+  await syncExpiredSubscriptions();
   const subscriptions = await prisma.schoolSubscription.findMany({
     where: { schoolId },
     orderBy: { createdAt: 'desc' },

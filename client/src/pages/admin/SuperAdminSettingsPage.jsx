@@ -1,5 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Save, Plus, Trash2, User, Star } from 'lucide-react';
+import {
+  Save,
+  Plus,
+  Trash2,
+  User,
+  Star,
+} from 'lucide-react';
 import { adminService } from '../../services/adminService.js';
 import { ModulePageHeader } from '../../components/ui/ModulePageHeader.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
@@ -8,7 +14,6 @@ import { Input } from '../../components/ui/Input.jsx';
 import { Select } from '../../components/ui/Select.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
-
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js';
 
 export const SuperAdminSettingsPage = () => {
@@ -136,7 +141,7 @@ export const SuperAdminSettingsPage = () => {
     setSubmitting(true);
     try {
       await adminService.updateSettings(formData);
-      setToast({ type: 'success', message: 'Platform configuration saved permanently in database.' });
+      setToast({ type: 'success', message: 'Platform configuration saved successfully.' });
       // Refresh to get server assigned IDs
       await fetchSettings();
     } catch (err) {
@@ -155,56 +160,67 @@ export const SuperAdminSettingsPage = () => {
   }
 
   return (
-    <div className="space-y-6 w-full">
+    <div className="space-y-5 font-sans w-full">
       {toast && <Toast type={toast.type} message={toast.message} onClose={() => setToast(null)} />}
 
       <ModulePageHeader
-        title="Platform Settings"
-        description="Global platform branding, multi-contact personnel directory, support channels, and system defaults (persisted securely in database)."
+        title="Platform Configuration & Settings"
+        description="Global platform parameters, multiple contact representatives directory, support channels, and defaults."
       />
 
       {/* Settings Navigation Tabs */}
-      <div className="border-b border-slate-200 flex items-center gap-4 sm:gap-6 text-xs font-bold tab-scroll-container overflow-x-auto whitespace-nowrap scrollbar-none pb-0.5">
+      <div className="border-b border-slate-200 flex items-center gap-3 sm:gap-6 text-xs font-bold tab-scroll-container overflow-x-auto whitespace-nowrap scrollbar-none pb-0.5">
         <button
           onClick={() => setActiveSection('general')}
-          className={`pb-3 shrink-0 transition-colors ${
+          className={`pb-3 shrink-0 transition-colors cursor-pointer ${
             activeSection === 'general'
               ? 'border-b-2 border-indigo-600 text-indigo-700 font-extrabold'
               : 'text-slate-500 hover:text-slate-900'
           }`}
         >
-          General
+          General Branding
         </button>
         <button
           onClick={() => setActiveSection('contact')}
-          className={`pb-3 shrink-0 transition-colors ${
+          className={`pb-3 shrink-0 transition-colors cursor-pointer ${
             activeSection === 'contact'
               ? 'border-b-2 border-indigo-600 text-indigo-700 font-extrabold'
               : 'text-slate-500 hover:text-slate-900'
           }`}
         >
-          Contact & Personnel ({formData.contactPersons.length})
+          <span>Contact & Personnel</span>
+          {formData.contactPersons.length > 0 && (
+            <span className="ml-2 px-1.5 py-0.5 rounded-full text-[10px] bg-indigo-50 text-indigo-700 font-mono font-bold">
+              {formData.contactPersons.length}
+            </span>
+          )}
         </button>
         <button
           onClick={() => setActiveSection('system')}
-          className={`pb-3 shrink-0 transition-colors ${
+          className={`pb-3 shrink-0 transition-colors cursor-pointer ${
             activeSection === 'system'
               ? 'border-b-2 border-indigo-600 text-indigo-700 font-extrabold'
               : 'text-slate-500 hover:text-slate-900'
           }`}
         >
-          System
+          System Defaults & Lifecycle
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} autoComplete="off" className="bg-white rounded-xl border border-slate-200 shadow-2xs p-6 space-y-6">
+      <form onSubmit={handleSubmit} autoComplete="off" className="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-5 sm:p-6 space-y-6 text-xs font-sans">
         {/* Section 1: General Settings */}
         {activeSection === 'general' && (
           <div className="space-y-4">
-            <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">General Platform Configuration</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className="border-b border-slate-100 pb-2.5">
+              <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                Platform Identity & Financial Base
+              </h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">Brand name and default transactional currency</p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
-                label="Platform Name *"
+                label="Platform Brand Name *"
                 required
                 value={formData.platformName}
                 onChange={(e) => setFormData({ ...formData, platformName: e.target.value })}
@@ -228,11 +244,13 @@ export const SuperAdminSettingsPage = () => {
           <div className="space-y-6">
             {/* 2A. Contact Persons Directory */}
             <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-slate-100 pb-3 gap-2">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Platform Contact Personnel Directory</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Configure multiple representatives (Administrators, Technical Support, Sales, Billing).
+                  <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                    Platform Contact Personnel Directory
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Official representatives displayed on invoice and help desk touchpoints
                   </p>
                 </div>
                 <Button
@@ -241,35 +259,34 @@ export const SuperAdminSettingsPage = () => {
                   size="sm"
                   icon={Plus}
                   onClick={handleAddContactPerson}
-                  className="text-xs"
                 >
                   Add Contact Person
                 </Button>
               </div>
 
               {formData.contactPersons.length === 0 ? (
-                <div className="p-6 text-center border border-dashed border-slate-200 rounded-xl bg-slate-50 text-slate-500 text-xs">
+                <div className="p-8 text-center border border-dashed border-slate-200 rounded-xl bg-slate-50/70 text-slate-500 text-xs">
                   <User className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                  <p className="font-semibold text-slate-700">No contact persons configured yet.</p>
-                  <p className="mt-1">Click "Add Contact Person" above to add representatives.</p>
+                  <p className="font-bold text-slate-700">No contact persons configured yet.</p>
+                  <p className="mt-1 text-[11px]">Click "Add Contact Person" above to configure institutional representatives.</p>
                 </div>
               ) : (
-                <div className="space-y-4">
+                <div className="space-y-3.5">
                   {formData.contactPersons.map((person, idx) => (
                     <div
                       key={person.id || idx}
-                      className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3 relative group"
+                      className="p-4 rounded-xl border border-slate-200/90 bg-slate-50/50 space-y-3 relative group"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs">
+                          <div className="w-6 h-6 rounded-md bg-indigo-100 text-indigo-700 flex items-center justify-center font-black text-xs">
                             {idx + 1}
                           </div>
-                          <span className="text-xs font-bold text-slate-800">
+                          <span className="text-xs font-bold text-slate-900">
                             {person.name || `Representative #${idx + 1}`}
                           </span>
                           {person.isPrimary && (
-                            <Badge variant="primary" size="sm" className="flex items-center gap-1">
+                            <Badge variant="primary" size="sm" className="flex items-center gap-1 font-bold">
                               <Star className="w-3 h-3 fill-current" /> Primary Contact
                             </Badge>
                           )}
@@ -309,7 +326,7 @@ export const SuperAdminSettingsPage = () => {
 
                         <Input
                           label="Role / Designation *"
-                          placeholder="e.g. Technical Support Lead / Administrator"
+                          placeholder="e.g. Technical Support Lead / System Administrator"
                           value={person.role}
                           onChange={(e) => handleContactPersonChange(idx, 'role', e.target.value)}
                         />
@@ -317,23 +334,23 @@ export const SuperAdminSettingsPage = () => {
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                         <Input
-                          label="Email"
+                          label="Email Address"
                           type="email"
-                          placeholder="e.g. masud@axomsetu.com"
+                          placeholder="masud@axomsetu.com"
                           value={person.email}
                           onChange={(e) => handleContactPersonChange(idx, 'email', e.target.value)}
                         />
 
                         <Input
                           label="Phone Number"
-                          placeholder="e.g. +91 98765 43210"
+                          placeholder="+91 98765 43210"
                           value={person.phone}
                           onChange={(e) => handleContactPersonChange(idx, 'phone', e.target.value)}
                         />
 
                         <Input
                           label="WhatsApp Number"
-                          placeholder="e.g. +91 98765 43210"
+                          placeholder="+91 98765 43210"
                           value={person.whatsapp}
                           onChange={(e) => handleContactPersonChange(idx, 'whatsapp', e.target.value)}
                         />
@@ -346,11 +363,14 @@ export const SuperAdminSettingsPage = () => {
 
             {/* 2B. General Platform Support Channels & Address */}
             <div className="space-y-4 pt-4 border-t border-slate-200">
-              <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">
-                Official Platform Helpdesk Channels & Address
-              </h3>
+              <div className="border-b border-slate-100 pb-2.5">
+                <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                  Official Platform Helpdesk Channels & Headquarters
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">Primary communication routes for tenants and billing inquiries</p>
+              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <Input
                   label="General Support Email *"
                   type="email"
@@ -374,9 +394,9 @@ export const SuperAdminSettingsPage = () => {
                 />
               </div>
 
-              <div className="text-xs">
+              <div>
                 <Input
-                  label="Office / Headquarters Address"
+                  label="Headquarters / Office Postal Address"
                   placeholder="e.g. Guwahati, Assam, India - 781001"
                   value={formData.address}
                   onChange={(e) => setFormData({ ...formData, address: e.target.value })}
@@ -389,18 +409,25 @@ export const SuperAdminSettingsPage = () => {
         {/* Section 3: System Settings */}
         {activeSection === 'system' && (
           <div className="space-y-4">
-            <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">System Execution & Defaults</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className="border-b border-slate-100 pb-2.5">
+              <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                System Defaults & Tenant Lifecycle Policies
+              </h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">Tenant trial defaults and self-serve access controls</p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
-                label="Default Trial Duration (Days) *"
+                label="Default Free Trial Duration (Days) *"
                 type="number"
                 min="1"
                 required
                 value={formData.defaultTrialDays}
                 onChange={(e) => setFormData({ ...formData, defaultTrialDays: Number(e.target.value) })}
+                helperText="Applied when a new tenant school registers without custom duration"
               />
 
-              <div className="space-y-3 pt-5">
+              <div className="space-y-3 pt-4 sm:pt-6">
                 <label className="flex items-center gap-3 text-xs font-semibold text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
@@ -418,7 +445,7 @@ export const SuperAdminSettingsPage = () => {
                     onChange={(e) => setFormData({ ...formData, maintenanceMode: e.target.checked })}
                     className="w-4 h-4 text-amber-600 rounded border-slate-300 focus:ring-amber-500"
                   />
-                  <span>Platform Maintenance Mode</span>
+                  <span>Platform Maintenance Mode (Restricts School User Logins)</span>
                 </label>
               </div>
             </div>
@@ -426,7 +453,7 @@ export const SuperAdminSettingsPage = () => {
         )}
 
         <div className="pt-4 border-t border-slate-100 flex justify-end">
-          <Button type="submit" variant="primary" size="sm" icon={Save} loading={submitting} loadingText="Saving...">
+          <Button type="submit" variant="primary" size="sm" icon={Save} loading={submitting} loadingText="Saving Configuration...">
             Save Platform Settings
           </Button>
         </div>

@@ -1,9 +1,17 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, RefreshCw, Plus, Calendar, AlertTriangle, Edit2, Printer } from 'lucide-react';
+import {
+  Search,
+  RefreshCw,
+  Plus,
+  Calendar,
+  AlertTriangle,
+  Edit2,
+  Printer,
+} from 'lucide-react';
 import { subscriptionService } from '../../services/subscriptionService.js';
 import { adminService } from '../../services/adminService.js';
-import { formatDate, getISTTodayString } from '../../utils/formatters.js';
+import { formatDate, getISTTodayString, getEffectiveSubscriptionStatus } from '../../utils/formatters.js';
 import { calculateMonthlyPrice } from '../../utils/subscriptionUtils.js';
 import { ModulePageHeader } from '../../components/ui/ModulePageHeader.jsx';
 import { Toast } from '../../components/ui/Toast.jsx';
@@ -16,6 +24,51 @@ import { Select } from '../../components/ui/Select.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
 import { Pagination } from '../../components/ui/Pagination.jsx';
 import { TableSkeleton } from '../../components/ui/Skeleton.jsx';
+
+/**
+ * Compact icon action button with styled hover micro-tooltip.
+ */
+const ActionIconButton = ({
+  icon: Icon,
+  label,
+  onClick,
+  variant = 'default',
+  disabled = false,
+}) => {
+  const variantStyles = {
+    default:
+      'bg-white text-slate-600 border-slate-200/90 hover:text-indigo-600 hover:bg-indigo-50 hover:border-indigo-300',
+    blue:
+      'bg-white text-slate-600 border-slate-200/90 hover:text-blue-600 hover:bg-blue-50 hover:border-blue-300',
+    emerald:
+      'bg-white text-slate-600 border-slate-200/90 hover:text-emerald-600 hover:bg-emerald-50 hover:border-emerald-300',
+    danger:
+      'bg-rose-50/70 text-rose-600 border-rose-200/90 hover:text-rose-700 hover:bg-rose-100 hover:border-rose-300',
+  };
+
+  return (
+    <div className="relative group/tip inline-flex">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onClick}
+        title={label}
+        aria-label={label}
+        className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-all duration-150 shadow-2xs hover:shadow-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 active:scale-95 disabled:opacity-50 disabled:pointer-events-none cursor-pointer ${
+          variantStyles[variant] || variantStyles.default
+        }`}
+      >
+        <Icon className="w-3.5 h-3.5 shrink-0" />
+      </button>
+
+      {/* Floating Micro-Tooltip */}
+      <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white opacity-0 shadow-md transition-opacity duration-150 group-hover/tip:opacity-100 z-30 tracking-tight">
+        {label}
+        <span className="absolute top-full left-1/2 -translate-x-1/2 -mt-0.5 border-4 border-transparent border-t-slate-900" />
+      </span>
+    </div>
+  );
+};
 
 export const SuperAdminSubscriptionsPage = () => {
   const navigate = useNavigate();
@@ -272,54 +325,67 @@ export const SuperAdminSubscriptionsPage = () => {
     new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val || 0);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {toast && <Toast type={toast.type} message={toast.message} onClose={() => setToast(null)} />}
 
       <ModulePageHeader
-        title="Subscriptions"
-        description="Manage platform subscription requests and active running subscriptions across schools."
+        title="Subscriptions Management"
+        description="Review tenant payment requests, oversee running subscriptions, adjust capacities, and issue invoices."
         actions={
-          <Button variant="primary" icon={Plus} onClick={handleOpenManualModal}>
+          <Button variant="primary" size="sm" icon={Plus} onClick={handleOpenManualModal}>
             Assign Subscription
           </Button>
         }
       />
 
       {/* Tabs Header */}
-      <div className="flex items-center border-b border-slate-200 gap-4 sm:gap-6 tab-scroll-container overflow-x-auto whitespace-nowrap scrollbar-none pb-0.5">
+      <div className="border-b border-slate-200 flex items-center gap-3 sm:gap-6 text-xs font-bold tab-scroll-container overflow-x-auto whitespace-nowrap scrollbar-none pb-0.5">
         <button
           onClick={() => {
             setActiveTab('requests');
             setStatusFilter('');
             setPagination((p) => ({ ...p, page: 1 }));
           }}
-          className={`pb-3 text-xs font-bold transition-colors shrink-0 border-b-2 ${activeTab === 'requests'
-              ? 'border-indigo-600 text-indigo-700 font-extrabold'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-            }`}
+          className={`pb-3 text-xs font-bold transition-all shrink-0 cursor-pointer ${
+            activeTab === 'requests'
+              ? 'border-b-2 border-indigo-600 text-indigo-700 font-extrabold'
+              : 'text-slate-500 hover:text-slate-900'
+          }`}
         >
-          Subscription Requests
+          <span>Subscription Requests</span>
+          {requests.length > 0 && activeTab === 'requests' && (
+            <span className="ml-2 px-1.5 py-0.5 rounded-full text-[10px] bg-indigo-50 text-indigo-700 font-mono font-bold">
+              {pagination.total || requests.length}
+            </span>
+          )}
         </button>
+
         <button
           onClick={() => {
             setActiveTab('running');
             setStatusFilter('');
             setPagination((p) => ({ ...p, page: 1 }));
           }}
-          className={`pb-3 text-xs font-bold transition-colors shrink-0 border-b-2 ${activeTab === 'running'
-              ? 'border-indigo-600 text-indigo-700 font-extrabold'
-              : 'border-transparent text-slate-500 hover:text-slate-900'
-            }`}
+          className={`pb-3 text-xs font-bold transition-all shrink-0 cursor-pointer ${
+            activeTab === 'running'
+              ? 'border-b-2 border-indigo-600 text-indigo-700 font-extrabold'
+              : 'text-slate-500 hover:text-slate-900'
+          }`}
         >
-          Running Subscriptions
+          <span>Running Subscriptions</span>
+          {subscriptions.length > 0 && activeTab === 'running' && (
+            <span className="ml-2 px-1.5 py-0.5 rounded-full text-[10px] bg-emerald-50 text-emerald-700 font-mono font-bold">
+              {pagination.total || subscriptions.length}
+            </span>
+          )}
         </button>
       </div>
 
       {/* Search & Filter Controls */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row items-center gap-4 shadow-2xs">
+      <div className="bg-white p-3.5 rounded-xl border border-slate-200/90 flex flex-col sm:flex-row items-center gap-3 shadow-2xs">
         <div className="w-full sm:flex-1">
           <Input
-            placeholder="Search school name, code, reference number..."
+            placeholder="Search school name, tenant code, reference..."
             icon={Search}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -331,7 +397,7 @@ export const SuperAdminSubscriptionsPage = () => {
             <option value="">All Statuses</option>
             {activeTab === 'requests' ? (
               <>
-                <option value="PENDING">Pending</option>
+                <option value="PENDING">Pending Approval</option>
                 <option value="PAID">Approved / Paid</option>
                 <option value="REJECTED">Rejected</option>
               </>
@@ -355,36 +421,40 @@ export const SuperAdminSubscriptionsPage = () => {
         <TableSkeleton rows={6} cols={7} />
       ) : activeTab === 'requests' ? (
         <>
-          <Table minWidth="min-w-[800px]">
+          <Table minWidth="min-w-[850px]">
             <TableHeader>
               <TableRow>
-                <TableHead>School</TableHead>
+                <TableHead>School & Code</TableHead>
                 <TableHead>Requested Plan</TableHead>
                 <TableHead>Amount</TableHead>
                 <TableHead>Request Date</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Payment Status</TableHead>
+                <TableHead>Payment Method</TableHead>
                 <TableHead className="text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {requests.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-12 text-slate-500">
-                    No subscription requests found.
+                  <TableCell colSpan={7} className="text-center py-12 text-slate-400 text-xs">
+                    No subscription requests found matching filter criteria.
                   </TableCell>
                 </TableRow>
               ) : (
                 requests.map((p) => (
                   <TableRow key={p.id}>
                     <TableCell className="font-bold text-slate-900">
-                      {p.schoolName}
-                      <span className="text-[10px] text-slate-400 font-mono block">{p.schoolCode}</span>
+                      <span>{p.schoolName}</span>
+                      <span className="text-[10px] text-slate-400 font-mono block font-semibold">{p.schoolCode}</span>
                     </TableCell>
 
-                    <TableCell className="font-semibold text-slate-800 text-xs">{p.planName}</TableCell>
+                    <TableCell className="font-semibold text-slate-800 text-xs">
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200 text-[11px] font-bold">
+                        {p.planName}
+                      </span>
+                    </TableCell>
 
-                    <TableCell className="font-bold text-emerald-600 font-mono text-xs">
+                    <TableCell className="font-black text-emerald-600 font-mono text-xs">
                       {formatCurrency(p.amount)}
                     </TableCell>
 
@@ -399,12 +469,13 @@ export const SuperAdminSubscriptionsPage = () => {
                     </TableCell>
 
                     <TableCell className="text-xs font-medium text-slate-700">
-                      {p.paymentMethod} &bull; {p.status}
+                      <span className="font-mono text-[11px] font-semibold text-slate-800">{p.paymentMethod}</span>
+                      <span className="text-slate-400 text-[10px] block font-mono">{p.status}</span>
                     </TableCell>
 
                     <TableCell className="text-right">
                       {p.status === 'PENDING' ? (
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex items-center justify-end gap-1.5">
                           <Button
                             variant="success"
                             size="sm"
@@ -444,7 +515,7 @@ export const SuperAdminSubscriptionsPage = () => {
         /* Running Subscriptions View */
         <>
           <Table minWidth="min-w-[1050px]">
-          <TableHeader>
+            <TableHeader>
               <TableRow>
                 <TableHead>School</TableHead>
                 <TableHead>Plan</TableHead>
@@ -460,23 +531,25 @@ export const SuperAdminSubscriptionsPage = () => {
             <TableBody>
               {subscriptions.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center py-12 text-slate-500">
+                  <TableCell colSpan={9} className="text-center py-12 text-slate-400 text-xs">
                     No active running subscriptions found.
                   </TableCell>
                 </TableRow>
               ) : (
-                subscriptions.map((s) => (
+                subscriptions.map((s) => {
+                  const effectiveStatus = getEffectiveSubscriptionStatus(s.status, s.endDate);
+                  return (
                   <TableRow key={s.id}>
                     <TableCell className="font-bold text-slate-900">
-                      {s.schoolName}
-                      <span className="text-[10px] text-slate-400 font-mono block">{s.schoolCode}</span>
+                      <span>{s.schoolName}</span>
+                      <span className="text-[10px] text-slate-400 font-mono block font-semibold">{s.schoolCode}</span>
                     </TableCell>
 
                     <TableCell className="font-semibold text-slate-800 text-xs">
                       <div className="flex items-center gap-1.5">
-                        <span>{s.planName}</span>
+                        <span className="font-bold text-slate-900">{s.planName}</span>
                         {s.isEnterprise && (
-                          <span className="px-1.5 py-0.5 text-[9px] font-extrabold bg-purple-100 text-purple-800 rounded border border-purple-200">
+                          <span className="px-1.5 py-0.5 text-[9px] font-black bg-purple-100 text-purple-800 rounded border border-purple-200 uppercase">
                             ENTERPRISE
                           </span>
                         )}
@@ -489,8 +562,8 @@ export const SuperAdminSubscriptionsPage = () => {
 
                     <TableCell className="text-xs font-mono">
                       {s.maxStudentLimit ? (
-                        <span className="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100 text-[11px]">
-                          {s.maxStudentLimit} Active Students
+                        <span className="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100 text-[11px]">
+                          {s.maxStudentLimit} Students
                         </span>
                       ) : (
                         <span className="text-slate-500 font-medium">Unlimited</span>
@@ -508,80 +581,70 @@ export const SuperAdminSubscriptionsPage = () => {
                     <TableCell>
                       <Badge
                         variant={
-                          s.status === 'ACTIVE'
+                          effectiveStatus === 'ACTIVE'
                             ? 'success'
-                            : s.status === 'SUSPENDED'
+                            : effectiveStatus === 'SUSPENDED'
                               ? 'warning'
                               : 'danger'
                         }
                       >
-                        {s.status}
+                        {effectiveStatus}
                       </Badge>
                     </TableCell>
 
-                    <TableCell className="text-right font-bold text-slate-900 font-mono text-xs">
+                    <TableCell className="text-right font-black text-slate-900 font-mono text-xs">
                       {formatCurrency(s.finalPrice)}
                     </TableCell>
 
                     <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
+                      <div className="flex items-center justify-end gap-1.5">
+                        <ActionIconButton
                           icon={Printer}
+                          label="Invoice"
+                          variant="default"
                           onClick={() => navigate(`/admin/subscriptions/${s.id}/invoice`)}
-                          title="View & Print Business Invoice"
-                        >
-                          View Invoice
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
+                        />
+                        <ActionIconButton
                           icon={Edit2}
+                          label="Edit"
+                          variant="blue"
                           onClick={() => {
                             setEditingSub(s);
                             setEditSubForm({
                               maxStudentLimit: s.maxStudentLimit !== null && s.maxStudentLimit !== undefined ? String(s.maxStudentLimit) : '',
                               finalPrice: s.finalPrice !== null && s.finalPrice !== undefined ? String(s.finalPrice) : '',
                               endDate: s.endDate ? new Date(s.endDate).toISOString().split('T')[0] : '',
-                              status: s.status || 'ACTIVE',
+                              status: effectiveStatus || 'ACTIVE',
                               remarks: s.remarks || '',
                             });
                           }}
-                          title="Edit Student Capacity & Subscription"
-                        >
-                          Edit
-                        </Button>
-                        {s.status === 'ACTIVE' && (
-                          <Button
-                            variant="outline"
-                            size="sm"
+                        />
+                        {effectiveStatus === 'ACTIVE' && (
+                          <ActionIconButton
                             icon={AlertTriangle}
-                            className="text-rose-600 hover:bg-rose-50 border-rose-200"
+                            label="Expire"
+                            variant="danger"
                             onClick={() => {
                               setExpiringSub(s);
                               setExpirationReason('');
                             }}
-                          >
-                            Expire Subscription
-                          </Button>
+                          />
                         )}
-                        <Button
-                          variant="outline"
-                          size="sm"
+                        <ActionIconButton
                           icon={Calendar}
+                          label="Extend"
+                          variant="emerald"
                           onClick={() => {
                             setExtendingSub(s);
                             setAddDays(30);
                             setExtensionReason('');
                           }}
-                        >
-                          Extend
-                        </Button>
+                        />
                       </div>
                     </TableCell>
                   </TableRow>
-                ))
+                );
+              })
               )}
             </TableBody>
           </Table>
@@ -598,25 +661,25 @@ export const SuperAdminSubscriptionsPage = () => {
       {/* Reject Payment Request Modal */}
       {rejectingPayment && (
         <Modal isOpen={Boolean(rejectingPayment)} onClose={() => setRejectingPayment(null)} title="Reject Subscription Request">
-          <form onSubmit={handleRejectSubmit} autoComplete="off" className="space-y-4">
-            <div className="bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs">
-              <span className="font-bold text-slate-900">{rejectingPayment.schoolName}</span> —{' '}
-              <span>{rejectingPayment.planName} ({formatCurrency(rejectingPayment.amount)})</span>
+          <form onSubmit={handleRejectSubmit} autoComplete="off" className="space-y-4 text-xs font-sans">
+            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <span className="font-bold text-slate-900">{rejectingPayment.schoolName}</span> &mdash;{' '}
+              <span className="font-medium text-slate-600">{rejectingPayment.planName} ({formatCurrency(rejectingPayment.amount)})</span>
             </div>
 
             <Input
               label="Rejection Reason *"
-              placeholder="e.g. Reference number unverifiable / Payment incomplete"
+              placeholder="e.g. Reference number unverifiable or payment incomplete"
               value={rejectionReason}
               onChange={(e) => setRejectionReason(e.target.value)}
               required
             />
 
-            <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
-              <Button type="button" variant="outline" onClick={() => setRejectingPayment(null)} disabled={submittingAction}>
+            <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100">
+              <Button type="button" variant="outline" size="sm" onClick={() => setRejectingPayment(null)} disabled={submittingAction}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" className="bg-rose-600 hover:bg-rose-700" loading={submittingAction}>
+              <Button type="submit" variant="primary" size="sm" className="bg-rose-600 hover:bg-rose-700" loading={submittingAction}>
                 Confirm Rejection
               </Button>
             </div>
@@ -627,10 +690,10 @@ export const SuperAdminSubscriptionsPage = () => {
       {/* Extend Subscription Modal */}
       {extendingSub && (
         <Modal isOpen={Boolean(extendingSub)} onClose={() => setExtendingSub(null)} title="Extend Subscription Duration">
-          <form onSubmit={handleExtendSubmit} autoComplete="off" className="space-y-4">
-            <div className="bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs">
-              <span className="font-bold text-slate-900">{extendingSub.schoolName}</span>
-              <span className="block text-slate-500 mt-0.5">
+          <form onSubmit={handleExtendSubmit} autoComplete="off" className="space-y-4 text-xs font-sans">
+            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <span className="font-bold text-slate-900 block">{extendingSub.schoolName}</span>
+              <span className="text-slate-500 font-mono text-[11px] block mt-0.5">
                 Current Expiry: {formatDate(extendingSub.endDate)}
               </span>
             </div>
@@ -647,17 +710,17 @@ export const SuperAdminSubscriptionsPage = () => {
 
             <Input
               label="Extension Reason *"
-              placeholder="e.g. Promotional extension granted"
+              placeholder="e.g. Special promotional extension granted"
               value={extensionReason}
               onChange={(e) => setExtensionReason(e.target.value)}
               required
             />
 
-            <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
-              <Button type="button" variant="outline" onClick={() => setExtendingSub(null)} disabled={submittingAction}>
+            <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100">
+              <Button type="button" variant="outline" size="sm" onClick={() => setExtendingSub(null)} disabled={submittingAction}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" loading={submittingAction}>
+              <Button type="submit" variant="primary" size="sm" loading={submittingAction}>
                 Apply Extension
               </Button>
             </div>
@@ -668,12 +731,12 @@ export const SuperAdminSubscriptionsPage = () => {
       {/* Expire Subscription Modal */}
       {expiringSub && (
         <Modal isOpen={Boolean(expiringSub)} onClose={() => setExpiringSub(null)} title="Expire Subscription">
-          <form onSubmit={handleExpireSubmit} autoComplete="off" className="space-y-4">
-            <div className="bg-rose-50 border border-rose-200 text-rose-800 p-3 rounded-lg text-xs leading-relaxed">
+          <form onSubmit={handleExpireSubmit} autoComplete="off" className="space-y-4 text-xs font-sans">
+            <div className="bg-rose-50 border border-rose-200 text-rose-800 p-3.5 rounded-xl leading-relaxed">
               <strong>Warning:</strong> Are you sure you want to manually expire the active subscription for{' '}
               <strong>{expiringSub.schoolName}</strong>?
               <br />
-              This action will immediately set the subscription status to <strong>EXPIRED</strong>, clear the end date to <strong>NULL</strong>, and enforce school access restrictions immediately.
+              This action immediately sets status to <strong>EXPIRED</strong>, clears end date, and restricts school operations.
             </div>
 
             <Input
@@ -683,11 +746,11 @@ export const SuperAdminSubscriptionsPage = () => {
               onChange={(e) => setExpirationReason(e.target.value)}
             />
 
-            <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
-              <Button type="button" variant="outline" onClick={() => setExpiringSub(null)} disabled={submittingAction}>
+            <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100">
+              <Button type="button" variant="outline" size="sm" onClick={() => setExpiringSub(null)} disabled={submittingAction}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" className="bg-rose-600 hover:bg-rose-700 text-white" loading={submittingAction}>
+              <Button type="submit" variant="primary" size="sm" className="bg-rose-600 hover:bg-rose-700 text-white" loading={submittingAction}>
                 Confirm Expire Subscription
               </Button>
             </div>
@@ -698,8 +761,8 @@ export const SuperAdminSubscriptionsPage = () => {
       {/* Assign Subscription Modal */}
       {isManualModalOpen && (
         <Modal isOpen={isManualModalOpen} onClose={() => setIsManualModalOpen(false)} title="Assign Subscription / Enterprise Plan">
-          <form onSubmit={handleManualSubmit} autoComplete="off" className="space-y-4">
-            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+          <form onSubmit={handleManualSubmit} autoComplete="off" className="space-y-4 text-xs font-sans">
+            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
               <span className="font-bold text-slate-900 block">Super Admin Direct Assignment</span>
               <span className="text-slate-500">Assign standard plans or custom Enterprise plans with custom duration, price, and student capacity limits.</span>
             </div>
@@ -808,7 +871,7 @@ export const SuperAdminSubscriptionsPage = () => {
               </Select>
             </div>
 
-            <label className="flex items-center gap-2.5 text-xs font-semibold text-slate-700 cursor-pointer bg-purple-50/60 p-3 rounded-lg border border-purple-200">
+            <label className="flex items-center gap-2.5 text-xs font-semibold text-slate-700 cursor-pointer bg-purple-50/60 p-3 rounded-xl border border-purple-200">
               <input
                 type="checkbox"
                 checked={manualForm.isEnterprise}
@@ -828,22 +891,23 @@ export const SuperAdminSubscriptionsPage = () => {
               onChange={(e) => setManualForm({ ...manualForm, remarks: e.target.value })}
             />
 
-            <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
-              <Button type="button" variant="outline" onClick={() => setIsManualModalOpen(false)} disabled={submittingAction}>
+            <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100">
+              <Button type="button" variant="outline" size="sm" onClick={() => setIsManualModalOpen(false)} disabled={submittingAction}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" loading={submittingAction}>
+              <Button type="submit" variant="primary" size="sm" loading={submittingAction}>
                 Assign Subscription
               </Button>
             </div>
           </form>
         </Modal>
       )}
+
       {/* Edit Subscription Capacity Modal */}
       {editingSub && (
         <Modal isOpen={Boolean(editingSub)} onClose={() => setEditingSub(null)} title={`Edit Subscription & Capacity — ${editingSub.schoolName}`}>
-          <form onSubmit={handleEditSubSubmit} autoComplete="off" className="space-y-4">
-            <div className="bg-indigo-50/70 p-3 rounded-xl border border-indigo-100 text-xs text-indigo-900">
+          <form onSubmit={handleEditSubSubmit} autoComplete="off" className="space-y-4 text-xs font-sans">
+            <div className="bg-indigo-50/70 p-3.5 rounded-xl border border-indigo-100 text-indigo-900">
               <span className="font-bold block">Super Admin Direct Capacity Override</span>
               <span className="text-indigo-700">Update maximum student capacity, price, status, or expiry date for {editingSub.schoolName}.</span>
             </div>
@@ -893,18 +957,17 @@ export const SuperAdminSubscriptionsPage = () => {
               onChange={(e) => setEditSubForm({ ...editSubForm, remarks: e.target.value })}
             />
 
-            <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
-              <Button type="button" variant="outline" onClick={() => setEditingSub(null)} disabled={submittingAction}>
+            <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100">
+              <Button type="button" variant="outline" size="sm" onClick={() => setEditingSub(null)} disabled={submittingAction}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" loading={submittingAction}>
+              <Button type="submit" variant="primary" size="sm" loading={submittingAction}>
                 Save Capacity & Details
               </Button>
             </div>
           </form>
         </Modal>
       )}
-      {/* Expire Subscription Modal */}
     </div>
   );
 };

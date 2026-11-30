@@ -1,6 +1,7 @@
 import { prisma } from '../../config/prisma.js';
 import { memoryCache } from '../../utils/cache.js';
 import { getISTMonthBounds, getISTDateParts } from '../../utils/dateUtils.js';
+import { syncExpiredSubscriptions } from '../../utils/subscriptionUtils.js';
 
 export const adminDashboardService = {
   /**
@@ -8,6 +9,7 @@ export const adminDashboardService = {
    * Cached for 60 seconds to provide lightning-fast super admin dashboard response across 1000+ schools.
    */
   async getDashboardSummary() {
+    await syncExpiredSubscriptions();
     return await memoryCache.getOrSet('admin:dashboard:summary', async () => {
       const now = new Date();
       

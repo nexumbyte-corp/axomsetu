@@ -3,7 +3,6 @@ import { authenticate } from '../../middleware/auth.middleware.js';
 import { resolveSchool } from '../../middleware/school.middleware.js';
 import {
   requirePermission,
-  requireOwnerOrSchoolAdmin,
 } from '../../middleware/permission.middleware.js';
 import { PERMISSIONS } from '../../config/permissions.js';
 import { schoolUserController } from './school-user.controller.js';

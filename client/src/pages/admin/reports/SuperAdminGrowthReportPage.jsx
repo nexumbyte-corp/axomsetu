@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Building2, CheckCircle2 } from 'lucide-react';
 import { adminService } from '../../../services/adminService.js';
 import { ModulePageHeader } from '../../../components/ui/ModulePageHeader.jsx';
 import { Spinner } from '../../../components/ui/Spinner.jsx';
 import { Toast } from '../../../components/ui/Toast.jsx';
+import { Button } from '../../../components/ui/Button.jsx';
 
 export const SuperAdminGrowthReportPage = () => {
   const [data, setData] = useState(null);
@@ -29,7 +30,7 @@ export const SuperAdminGrowthReportPage = () => {
   const { totalSchools = 0, activeSchools = 0, monthlyGrowth = [] } = data || {};
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 font-sans">
       {toast && (
         <Toast
           type={toast.type}
@@ -39,16 +40,12 @@ export const SuperAdminGrowthReportPage = () => {
       )}
 
       <ModulePageHeader
-        title="School Growth & Expansion Report"
-        description="New school registrations, tenant acquisition rates, and platform expansion trends over the past 12 months."
+        title="Tenant Growth & Expansion Report"
+        description="Tenant school acquisition velocity, monthly registration trends, and operational expansion patterns."
         actions={
-          <button
-            onClick={fetchReport}
-            className="flex items-center gap-2 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 px-3.5 py-2 rounded-lg text-xs font-semibold shadow-xs"
-          >
-            <RefreshCw className="w-4 h-4 text-slate-500" />
-            <span>Refresh Growth</span>
-          </button>
+          <Button variant="outline" size="sm" icon={RefreshCw} onClick={fetchReport}>
+            Refresh Growth
+          </Button>
         }
       />
 
@@ -57,54 +54,93 @@ export const SuperAdminGrowthReportPage = () => {
           <Spinner size="lg" label="Loading growth analytics..." />
         </div>
       ) : (
-
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/* Summary Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
-              <span className="text-xs font-medium text-slate-500">Total Registered Schools</span>
-              <h3 className="text-2xl font-bold text-slate-900 mt-1">{totalSchools}</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-2xs flex items-center justify-between">
+              <div>
+                <span className="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider block">
+                  Total Registered Schools
+                </span>
+                <h3 className="text-3xl font-black text-slate-900 font-mono mt-1 tracking-tight">
+                  {totalSchools}
+                </h3>
+                <span className="text-xs text-indigo-600 font-bold mt-1 inline-block">Platform Total Tenants</span>
+              </div>
+              <div className="w-12 h-12 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center font-bold">
+                <Building2 className="w-6 h-6" />
+              </div>
             </div>
-            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
-              <span className="text-xs font-medium text-slate-500">Active Operational Schools</span>
-              <h3 className="text-2xl font-bold text-emerald-600 mt-1">{activeSchools}</h3>
+
+            <div className="bg-white p-5 rounded-xl border border-slate-200/90 shadow-2xs flex items-center justify-between">
+              <div>
+                <span className="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider block">
+                  Active Operational Schools
+                </span>
+                <h3 className="text-3xl font-black text-emerald-600 font-mono mt-1 tracking-tight">
+                  {activeSchools}
+                </h3>
+                <span className="text-xs text-emerald-700 font-bold mt-1 inline-block">
+                  {totalSchools > 0 ? `${Math.round((activeSchools / totalSchools) * 100)}% Active Ratio` : 'Operational'}
+                </span>
+              </div>
+              <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center font-bold">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
             </div>
           </div>
 
           {/* Monthly Growth Table & Bar Visualization */}
-          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4">
-            <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">
-              Monthly School Registration Trend (Last 12 Months)
-            </h3>
+          <div className="bg-white p-5 sm:p-6 rounded-xl border border-slate-200/90 shadow-2xs space-y-4">
+            <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
+              <div>
+                <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                  Monthly School Registration Trend (Last 12 Months)
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">Sequential expansion tracking across calendar months</p>
+              </div>
+              <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-indigo-50 text-indigo-700 border border-indigo-100">
+                12-Month Window
+              </span>
+            </div>
 
-            <div className="space-y-3">
-              {monthlyGrowth.map((item) => {
-                const maxNew = Math.max(...monthlyGrowth.map((m) => m.newSchools), 1);
-                const barWidth = Math.round((item.newSchools / maxNew) * 100);
+            <div className="space-y-3 pt-2">
+              {monthlyGrowth.length === 0 ? (
+                <p className="text-xs text-slate-400 py-8 text-center">No growth trend records available yet.</p>
+              ) : (
+                monthlyGrowth.map((item) => {
+                  const maxNew = Math.max(...monthlyGrowth.map((m) => m.newSchools), 1);
+                  const barWidth = Math.round((item.newSchools / maxNew) * 100);
 
-                return (
-                  <div key={item.month} className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4 text-xs p-2 sm:p-0 rounded-lg bg-slate-50 sm:bg-transparent border border-slate-100 sm:border-none">
-                    <div className="flex items-center justify-between sm:justify-start w-full sm:w-auto sm:shrink-0">
-                      <span className="w-auto sm:w-24 font-bold text-slate-800 text-[11px] sm:text-xs">{item.month}</span>
-                      <span className="sm:hidden font-mono text-slate-500 text-[10px]">
-                        Total: <strong>{item.totalSchools}</strong>
+                  return (
+                    <div
+                      key={item.month}
+                      className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-xs p-2.5 rounded-xl bg-slate-50/70 border border-slate-200/70 hover:bg-slate-50 transition-colors"
+                    >
+                      <div className="flex items-center justify-between sm:justify-start w-full sm:w-28 shrink-0">
+                        <span className="font-bold text-slate-900 text-xs">{item.month}</span>
+                        <span className="sm:hidden font-mono text-slate-500 text-[10px]">
+                          Cumulative: <strong>{item.totalSchools}</strong>
+                        </span>
+                      </div>
+
+                      <div className="flex-1 bg-slate-200/80 h-7 rounded-lg overflow-hidden relative flex items-center w-full">
+                        <div
+                          className="bg-indigo-600 h-full rounded-lg transition-all duration-500"
+                          style={{ width: `${Math.max(barWidth, 4)}%` }}
+                        />
+                        <span className="absolute left-2.5 text-[11px] font-black text-slate-900 z-10 drop-shadow-xs">
+                          +{item.newSchools} new school{item.newSchools === 1 ? '' : 's'}
+                        </span>
+                      </div>
+
+                      <span className="hidden sm:block w-32 text-right font-mono text-slate-600 text-[11px] shrink-0 font-medium">
+                        Total: <strong className="text-slate-900">{item.totalSchools}</strong>
                       </span>
                     </div>
-                    <div className="flex-1 bg-slate-100 h-6 rounded-lg overflow-hidden relative flex items-center w-full">
-                      <div
-                        className="bg-indigo-600 h-full rounded-lg transition-all duration-500"
-                        style={{ width: `${Math.max(barWidth, 2)}%` }}
-                      />
-                      <span className="absolute left-2 text-[11px] font-bold text-slate-900 z-10">
-                        +{item.newSchools} new school{item.newSchools === 1 ? '' : 's'}
-                      </span>
-                    </div>
-                    <span className="hidden sm:block w-28 text-right font-mono text-slate-500 text-[11px] shrink-0">
-                      Total: <strong>{item.totalSchools}</strong>
-                    </span>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </div>
         </div>
