@@ -2,7 +2,7 @@ import jwt from 'jsonwebtoken';
 import { prisma } from '../../config/prisma.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { hashPassword } from '../../utils/password.js';
-import { calculateSubscriptionEndDate } from '../../utils/subscriptionUtils.js';
+import { calculateSubscriptionEndDate, syncExpiredSubscriptions } from '../../utils/subscriptionUtils.js';
 import { ensureCurrentAcademicYear } from '../academic-years/academicYear.service.js';
 import { initializeDefaultClasses } from '../academics/academic.service.js';
 import { initializeSystemFeeTypes } from '../fees/fee-type.service.js';
@@ -316,6 +316,7 @@ export const createSchoolWithOwnerAndTrial = async (data, creatorUserId = null, 
  * Super Admin: List Schools with pagination, search, and status filter.
  */
 export const listSchools = async ({ page = 1, limit = 20, search, status }) => {
+  await syncExpiredSubscriptions();
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.max(1, parseInt(limit, 10) || 20);
 
@@ -424,6 +425,7 @@ export const listSchools = async ({ page = 1, limit = 20, search, status }) => {
  * Super Admin: Get detailed school information by schoolId.
  */
 export const getSchoolById = async (schoolId) => {
+  await syncExpiredSubscriptions();
   const school = await prisma.school.findUnique({
     where: { id: schoolId },
     include: {

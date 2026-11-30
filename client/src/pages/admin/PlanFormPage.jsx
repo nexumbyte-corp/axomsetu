@@ -1,6 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, Save, Check, MoveUp, MoveDown, Trash2, Plus, GripVertical, Pencil, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  Save,
+  Check,
+  MoveUp,
+  MoveDown,
+  Trash2,
+  Plus,
+  GripVertical,
+  Pencil,
+  X,
+  Package,
+  Sparkles,
+  Calculator,
+  ShieldCheck,
+  Layers,
+} from 'lucide-react';
 import { subscriptionService } from '../../services/subscriptionService.js';
 import { ModulePageHeader } from '../../components/ui/ModulePageHeader.jsx';
 import { Toast } from '../../components/ui/Toast.jsx';
@@ -219,13 +235,13 @@ export const PlanFormPage = () => {
         const res = await subscriptionService.adminUpdatePlan(planId, formData);
         if (res.success) {
           setToast({ type: 'success', message: 'Plan updated successfully.' });
-          setTimeout(() => navigate('/admin/plans'), 800);
+          setTimeout(() => navigate('/admin/plans'), 750);
         }
       } else {
         const res = await subscriptionService.adminCreatePlan(formData);
         if (res.success) {
           setToast({ type: 'success', message: 'Plan created successfully.' });
-          setTimeout(() => navigate('/admin/plans'), 800);
+          setTimeout(() => navigate('/admin/plans'), 750);
         }
       }
     } catch (err) {
@@ -246,6 +262,8 @@ export const PlanFormPage = () => {
     );
   }
 
+  const calculatedFinalPrice = Math.max(0, Number(formData.basePrice || 0) - Number(formData.discountAmount || 0));
+
   return (
     <div className="space-y-4 w-full">
       {toast && <Toast type={toast.type} message={toast.message} onClose={() => setToast(null)} />}
@@ -253,7 +271,7 @@ export const PlanFormPage = () => {
       <div>
         <Link
           to="/admin/plans"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Plans Directory</span>
@@ -262,23 +280,29 @@ export const PlanFormPage = () => {
 
       <ModulePageHeader
         title={isEditing ? `Edit Plan: ${formData.name}` : 'Create Subscription Plan'}
-        description="Configure pricing, billing cycle, duration, trial options, and feature entitlement list."
+        description="Configure tier parameters, student limits, pricing, promotional badges, and feature entitlements."
       />
 
-      <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-slate-200 shadow-2xs p-4 sm:p-5 space-y-4">
-        {/* Core Plan Details & Billing Cycle */}
-        <div className="space-y-3">
-          <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider border-b border-slate-100 pb-1.5 flex items-center justify-between">
-            <span>1. Identification & Billing Cycle</span>
-            <span className="text-[10px] text-slate-400 font-normal">Core plan identity and duration settings</span>
-          </h3>
+      <form onSubmit={handleSubmit} className="space-y-4 font-sans text-xs">
+        {/* Card 1: Core Plan Identification & Billing Cycle */}
+        <div className="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
+                <Package className="w-3.5 h-3.5" />
+              </div>
+              <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                1. Identification & Billing Term
+              </h3>
+            </div>
+            <span className="text-[11px] text-slate-400 font-medium">Core tier identity</span>
+          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div className="sm:col-span-1 lg:col-span-2">
               <Input
-                size="sm"
                 label="Plan Name *"
-                placeholder="e.g. Standard Monthly"
+                placeholder="e.g. Premium Annual"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 required
@@ -286,9 +310,8 @@ export const PlanFormPage = () => {
             </div>
             <div className="sm:col-span-1 lg:col-span-1">
               <Input
-                size="sm"
                 label="Plan Code *"
-                placeholder="e.g. MONTHLY_STD"
+                placeholder="e.g. ANNUAL_PREM"
                 value={formData.code}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
                 disabled={isEditing}
@@ -297,8 +320,7 @@ export const PlanFormPage = () => {
             </div>
             <div>
               <Select
-                size="sm"
-                label="Plan Type *"
+                label="Plan Cycle Type *"
                 value={formData.type}
                 onChange={(e) => setFormData({ ...formData, type: e.target.value })}
               >
@@ -311,7 +333,6 @@ export const PlanFormPage = () => {
             <div className="flex gap-2">
               <div className="flex-1">
                 <Input
-                  size="sm"
                   label="Duration *"
                   type="number"
                   min="1"
@@ -322,7 +343,6 @@ export const PlanFormPage = () => {
               </div>
               <div className="flex-1">
                 <Select
-                  size="sm"
                   label="Unit *"
                   value={formData.durationUnit}
                   onChange={(e) => setFormData({ ...formData, durationUnit: e.target.value })}
@@ -336,20 +356,29 @@ export const PlanFormPage = () => {
           </div>
         </div>
 
-        {/* Pricing, Discounts & Student Limit */}
-        <div className="space-y-3 pt-1 border-t border-slate-100">
-          <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider border-b border-slate-100 pb-1.5 flex items-center justify-between">
-            <span>2. Pricing, Discounts & Capacity</span>
-            <span className="text-[10px] text-indigo-600 font-bold">Calculated Price: {formatCurrency(Math.max(0, Number(formData.basePrice || 0) - Number(formData.discountAmount || 0)))}</span>
-          </h3>
+        {/* Card 2: Pricing, Discounts & Capacity */}
+        <div className="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 rounded-md bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
+                <Calculator className="w-3.5 h-3.5" />
+              </div>
+              <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                2. Pricing, Discounts & Student Capacity
+              </h3>
+            </div>
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
+              <span className="text-[10px] font-bold">Calculated Price:</span>
+              <span className="text-xs font-black font-mono">{formatCurrency(calculatedFinalPrice)}</span>
+            </div>
+          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <Input
-              size="sm"
               label="Base Price (₹) *"
               type="number"
               min="0"
-              placeholder="4999"
+              placeholder="e.g. 9999"
               value={formData.basePrice}
               onChange={(e) => {
                 const val = e.target.value;
@@ -363,11 +392,10 @@ export const PlanFormPage = () => {
             />
 
             <Input
-              size="sm"
               label="Discount Amount (₹)"
               type="number"
               min="0"
-              placeholder="500"
+              placeholder="e.g. 1000"
               value={formData.discountAmount}
               onChange={(e) => {
                 const amtVal = e.target.value;
@@ -380,12 +408,11 @@ export const PlanFormPage = () => {
             />
 
             <Input
-              size="sm"
               label="Discount %"
               type="number"
               min="0"
               max="100"
-              placeholder="10"
+              placeholder="e.g. 10"
               value={formData.discountPercentage}
               onChange={(e) => {
                 const pctVal = e.target.value;
@@ -398,91 +425,95 @@ export const PlanFormPage = () => {
             />
 
             <Input
-              size="sm"
-              label="Max Active Student Limit"
+              label="Max Active Student Capacity"
               type="number"
               min="1"
-              placeholder="Empty = Unlimited"
+              placeholder="Leave empty for unlimited"
               value={formData.maxStudentLimit}
               onChange={(e) => setFormData({ ...formData, maxStudentLimit: e.target.value })}
+              helperText="Capacity cap for active enrolled students"
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-2 rounded-lg border border-slate-200 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 p-3 rounded-xl border border-slate-200">
             <div className="flex items-center gap-2">
-              <span className="font-semibold text-slate-700">Calculated Final Price:</span>
-              <span className="font-extrabold text-indigo-700 text-xs font-mono">
-                {formatCurrency(Math.max(0, Number(formData.basePrice || 0) - Number(formData.discountAmount || 0)))}
+              <span className="font-semibold text-slate-600">Effective Subscription Cost:</span>
+              <span className="font-black text-indigo-700 text-sm font-mono">
+                {formatCurrency(calculatedFinalPrice)}
               </span>
             </div>
+
             <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
                 checked={formData.isEnterprise}
                 onChange={(e) => setFormData({ ...formData, isEnterprise: e.target.checked })}
-                className="rounded border-slate-300 text-purple-600 focus:ring-purple-500 w-3.5 h-3.5"
+                className="rounded border-slate-300 text-purple-600 focus:ring-purple-500 w-4 h-4"
               />
-              <span className="text-purple-900 font-bold text-xs">Enterprise Custom Plan Tier</span>
+              <span className="text-purple-900 font-bold">Enterprise Custom Plan Tier</span>
             </label>
           </div>
         </div>
 
-        {/* Marketing, Description & Visibility */}
-        <div className="space-y-3 pt-1 border-t border-slate-100">
-          <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider border-b border-slate-100 pb-1.5">
-            3. Branding, Visibility & Order
-          </h3>
+        {/* Card 3: Marketing, Display Order & Status */}
+        <div className="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 rounded-md bg-purple-50 text-purple-600 flex items-center justify-center font-bold">
+                <Sparkles className="w-3.5 h-3.5" />
+              </div>
+              <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                3. Marketing, Badging & Visibility
+              </h3>
+            </div>
+            <span className="text-[11px] text-slate-400 font-medium">Card tags & display flags</span>
+          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <Input
-              size="sm"
-              label="Offer Title"
-              placeholder="e.g. Save ₹2,000 yearly"
+              label="Offer Title Tagline"
+              placeholder="e.g. Save ₹2,000 annually"
               value={formData.offerTitle}
               onChange={(e) => setFormData({ ...formData, offerTitle: e.target.value })}
             />
             <Input
-              size="sm"
-              label="Badge Tag"
-              placeholder="e.g. POPULAR"
+              label="Badge Pill Tag"
+              placeholder="e.g. POPULAR or RECOMMENDED"
               value={formData.badge}
               onChange={(e) => setFormData({ ...formData, badge: e.target.value })}
             />
             <Input
-              size="sm"
               label="Offer Description"
               placeholder="Promotional discount note..."
               value={formData.offerDescription}
               onChange={(e) => setFormData({ ...formData, offerDescription: e.target.value })}
             />
             <Input
-              size="sm"
-              label="Display Order Index"
+              label="Display Order Sorting"
               type="number"
               value={formData.displayOrder}
               onChange={(e) => setFormData({ ...formData, displayOrder: e.target.value })}
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs items-end">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
             <div className="sm:col-span-2">
               <Input
-                size="sm"
                 label="Plan Summary / Description"
                 placeholder="Short plan overview displayed on pricing cards..."
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               />
             </div>
-            <div className="flex items-center gap-4 py-2 px-3 bg-slate-50 rounded-lg border border-slate-200 justify-around">
+            <div className="flex items-center gap-4 py-2.5 px-4 bg-slate-50/70 rounded-xl border border-slate-200 justify-around">
               <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={formData.isActive}
                   onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5"
+                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-4 h-4"
                 />
-                <span>Active</span>
+                <span className="font-bold">Active</span>
               </label>
 
               <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
@@ -490,45 +521,45 @@ export const PlanFormPage = () => {
                   type="checkbox"
                   checked={formData.isTrial}
                   onChange={(e) => setFormData({ ...formData, isTrial: e.target.checked })}
-                  className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 w-3.5 h-3.5"
+                  className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 w-4 h-4"
                 />
-                <span>Trial</span>
+                <span className="font-bold text-amber-800">Trial Plan</span>
               </label>
             </div>
           </div>
         </div>
 
-        {/* Features Manager (ALL FEATURES DISPLAYED TOGETHER, COMPACT & EFFORTLESS DRAG-AND-DROP) */}
-        <div className="space-y-3 pt-1 border-t border-slate-100">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
+        {/* Card 4: Included Features Management */}
+        <div className="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
             <div className="flex items-center gap-2">
-              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                4. Included Features ({formData.features.length})
+              <div className="w-6 h-6 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+                <Layers className="w-3.5 h-3.5" />
+              </div>
+              <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                4. Included Features & Entitlements ({formData.features.length})
               </h3>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
-                Drag to Reorder
-              </span>
             </div>
-            <span className="text-[10px] text-slate-400 font-medium hidden sm:inline">
-              Drag grab handle or click arrows to rearrange feature sequence
+            <span className="text-[11px] text-slate-400 font-medium hidden sm:inline">
+              Drag grab handle or click arrows to rearrange sequence
             </span>
           </div>
 
           <div className="flex gap-2">
             <input
               type="text"
-              placeholder="Add feature item e.g. Unlimited Student Profiles"
+              placeholder="Add feature item e.g. Unlimited Student Profiles or Instant WhatsApp Fee Receipts"
               value={newFeatureText}
               onChange={(e) => setNewFeatureText(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddFeature())}
-              className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="flex-1 px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 font-medium"
             />
             <Button type="button" variant="outline" size="sm" icon={Plus} onClick={handleAddFeature}>
               Add Feature
             </Button>
           </div>
 
-          {/* ALL FEATURES DISPLAYED TOGETHER (NO INNER CLAMPED SCROLLBAR, EFFICIENT DRAG AND DROP & INLINE EDITING) */}
+          {/* Features List */}
           <div className="space-y-1.5 pt-1">
             {formData.features.map((feat, idx) => {
               const isEditingFeature = editingFeatureIndex === idx;
@@ -539,9 +570,9 @@ export const PlanFormPage = () => {
                 return (
                   <div
                     key={idx}
-                    className="flex items-center gap-2 py-1 px-2.5 rounded-md border border-indigo-300 bg-indigo-50/70 text-xs shadow-2xs"
+                    className="flex items-center gap-2 py-1.5 px-3 rounded-lg border border-indigo-400 bg-indigo-50/80 text-xs shadow-2xs"
                   >
-                    <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                    <Check className="w-4 h-4 text-indigo-600 shrink-0" />
                     <input
                       type="text"
                       value={editingFeatureText}
@@ -556,12 +587,12 @@ export const PlanFormPage = () => {
                         }
                       }}
                       autoFocus
-                      className="flex-1 px-2.5 py-1 text-xs rounded border border-indigo-400 bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium text-slate-900"
+                      className="flex-1 px-2.5 py-1 text-xs rounded-md border border-indigo-400 bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium text-slate-900"
                     />
                     <button
                       type="button"
                       onClick={() => handleSaveEditFeature(idx)}
-                      className="p-1 rounded text-emerald-600 hover:bg-emerald-100 transition-colors"
+                      className="p-1 rounded text-emerald-600 hover:bg-emerald-100 transition-colors cursor-pointer"
                       title="Save Feature Text (Enter)"
                     >
                       <Check className="w-4 h-4" />
@@ -569,7 +600,7 @@ export const PlanFormPage = () => {
                     <button
                       type="button"
                       onClick={handleCancelEditFeature}
-                      className="p-1 rounded text-slate-500 hover:bg-slate-200 transition-colors"
+                      className="p-1 rounded text-slate-500 hover:bg-slate-200 transition-colors cursor-pointer"
                       title="Cancel Editing (Esc)"
                     >
                       <X className="w-4 h-4" />
@@ -586,24 +617,24 @@ export const PlanFormPage = () => {
                   onDragOver={(e) => handleDragOver(e, idx)}
                   onDrop={(e) => handleDrop(e, idx)}
                   onDragEnd={handleDragEnd}
-                  className={`flex items-center justify-between py-1.5 px-2.5 rounded-md border text-xs text-slate-800 transition-all cursor-grab active:cursor-grabbing select-none ${
+                  className={`flex items-center justify-between py-2 px-3 rounded-lg border text-xs text-slate-800 transition-all cursor-grab active:cursor-grabbing select-none ${
                     isDragging
                       ? 'opacity-30 bg-indigo-100 border-indigo-400 border-dashed scale-[0.99]'
                       : isDragOver
                       ? 'bg-indigo-50 border-indigo-500 ring-2 ring-indigo-400/40 shadow-xs'
-                      : 'bg-slate-50/90 hover:bg-slate-100 border-slate-200'
+                      : 'bg-slate-50/80 hover:bg-slate-100/90 border-slate-200/80'
                   }`}
                 >
-                  <span className="flex items-center gap-2 font-medium min-w-0">
+                  <span className="flex items-center gap-2.5 font-medium min-w-0">
                     <GripVertical className="w-4 h-4 text-slate-400 hover:text-indigo-600 shrink-0 cursor-grab active:cursor-grabbing" />
                     <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span className="truncate text-xs">{feat}</span>
+                    <span className="truncate text-xs font-semibold text-slate-800">{feat}</span>
                   </span>
                   <div className="flex items-center gap-0.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => handleStartEditFeature(idx)}
-                      className="p-1 text-slate-400 hover:text-indigo-600 transition-colors"
+                      className="p-1 text-slate-400 hover:text-indigo-600 transition-colors cursor-pointer"
                       title="Edit Feature Text"
                     >
                       <Pencil className="w-3.5 h-3.5" />
@@ -612,7 +643,7 @@ export const PlanFormPage = () => {
                       type="button"
                       onClick={() => handleMoveFeature(idx, -1)}
                       disabled={idx === 0}
-                      className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-20 disabled:cursor-not-allowed transition-colors"
+                      className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-20 disabled:cursor-not-allowed transition-colors cursor-pointer"
                       title="Move Up"
                     >
                       <MoveUp className="w-3.5 h-3.5" />
@@ -621,7 +652,7 @@ export const PlanFormPage = () => {
                       type="button"
                       onClick={() => handleMoveFeature(idx, 1)}
                       disabled={idx === formData.features.length - 1}
-                      className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-20 disabled:cursor-not-allowed transition-colors"
+                      className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-20 disabled:cursor-not-allowed transition-colors cursor-pointer"
                       title="Move Down"
                     >
                       <MoveDown className="w-3.5 h-3.5" />
@@ -629,7 +660,7 @@ export const PlanFormPage = () => {
                     <button
                       type="button"
                       onClick={() => handleRemoveFeature(idx)}
-                      className="p-1 text-rose-500 hover:text-rose-700 transition-colors"
+                      className="p-1 text-rose-500 hover:text-rose-700 transition-colors cursor-pointer"
                       title="Remove Feature"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -641,8 +672,8 @@ export const PlanFormPage = () => {
           </div>
         </div>
 
-        {/* Submit Actions */}
-        <div className="pt-3 border-t border-slate-100 flex flex-col-reverse sm:flex-row justify-end gap-2">
+        {/* Action Footer */}
+        <div className="pt-2 flex flex-col-reverse sm:flex-row justify-end gap-2.5">
           <Button type="button" variant="outline" size="sm" onClick={() => navigate('/admin/plans')} disabled={saving}>
             Cancel
           </Button>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Search, RefreshCw } from 'lucide-react';
+import { Search, RefreshCw, Receipt, CreditCard, Filter, ArrowUpRight, CheckCircle2 } from 'lucide-react';
 import { adminService } from '../../services/adminService.js';
 import { ModulePageHeader } from '../../components/ui/ModulePageHeader.jsx';
 import { Toast } from '../../components/ui/Toast.jsx';
@@ -55,7 +55,7 @@ export const SuperAdminPaymentsPage = () => {
     );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 font-sans">
       {toast && (
         <Toast
           type={toast.type}
@@ -65,12 +65,12 @@ export const SuperAdminPaymentsPage = () => {
       )}
 
       <ModulePageHeader
-        title="Platform Payments Log"
-        description="Centralized audit trail for all subscription payments, manual cash/bank records, and Razorpay transactions."
+        title="Payment History & Ledger"
+        description="Comprehensive audit trail for all subscription transactions, offline cash records, and payment gateway receipts."
       />
 
-      {/* Filters Bar */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row items-center gap-4 shadow-xs">
+      {/* Filter and Search Bar */}
+      <div className="bg-white rounded-xl border border-slate-200/90 p-3.5 flex flex-col sm:flex-row items-center gap-3 shadow-2xs">
         <div className="w-full sm:flex-1">
           <Input
             placeholder="Search transaction reference, school code, or school name..."
@@ -98,11 +98,11 @@ export const SuperAdminPaymentsPage = () => {
       ) : (
         <>
           <Table minWidth="min-w-[850px]">
-          <TableHeader>
+            <TableHeader>
               <TableRow>
-                <TableHead>Date</TableHead>
-                <TableHead>School</TableHead>
-                <TableHead>Plan</TableHead>
+                <TableHead>Transaction Date</TableHead>
+                <TableHead>School Tenant</TableHead>
+                <TableHead>Subscription Plan</TableHead>
                 <TableHead>Payment Method</TableHead>
                 <TableHead>Reference / Txn ID</TableHead>
                 <TableHead className="text-right">Amount</TableHead>
@@ -112,8 +112,8 @@ export const SuperAdminPaymentsPage = () => {
             <TableBody>
               {payments.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-10 text-slate-500">
-                    No payment records matching criteria found.
+                  <TableCell colSpan={7} className="text-center py-12 text-slate-400 text-xs">
+                    No payment records matching your filter criteria were found.
                   </TableCell>
                 </TableRow>
               ) : (
@@ -121,30 +121,34 @@ export const SuperAdminPaymentsPage = () => {
                   const isSuccess = p.status === 'ACTIVE' || p.paymentStatus === 'PAID' || p.status === 'SUCCESS';
                   return (
                     <TableRow key={p.id}>
-                      <TableCell className="text-slate-500 text-xs font-mono">
+                      <TableCell className="text-slate-600 text-xs font-mono">
                         {formatDate(p.paymentDate || p.createdAt || p.startDate)}
                       </TableCell>
 
                       <TableCell className="font-bold text-slate-900">
-                        {p.school?.name || p.schoolName || 'School Tenant'}
-                        <span className="text-[10px] text-slate-400 font-mono block">
+                        <span>{p.school?.name || p.schoolName || 'School Tenant'}</span>
+                        <span className="text-[10px] text-slate-400 font-mono block font-semibold">
                           {p.school?.code || p.schoolCode}
                         </span>
                       </TableCell>
 
-                      <TableCell className="font-semibold text-slate-700">
-                        {p.planName || p.plan?.name || 'Subscription Plan'}
+                      <TableCell className="font-semibold text-slate-800 text-xs">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold border border-slate-200">
+                          {p.planName || p.plan?.name || 'Subscription Plan'}
+                        </span>
                       </TableCell>
 
-                      <TableCell className="text-slate-600 font-medium text-xs">
-                        {p.paymentMethod || p.paymentProvider || 'MANUAL'}
+                      <TableCell className="text-slate-700 font-medium text-xs">
+                        <span className="px-2 py-0.5 rounded bg-slate-100/70 border border-slate-200 font-mono text-[10px] font-bold">
+                          {p.paymentMethod || p.paymentProvider || 'MANUAL'}
+                        </span>
                       </TableCell>
 
                       <TableCell className="font-mono text-xs text-slate-600">
                         {p.transactionRef || p.referenceNumber || p.providerPaymentId || '-'}
                       </TableCell>
 
-                      <TableCell className="text-right font-bold text-emerald-600 font-mono">
+                      <TableCell className="text-right font-black text-emerald-600 font-mono text-xs">
                         {formatCurrency(p.amount)}
                       </TableCell>
 

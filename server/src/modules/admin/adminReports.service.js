@@ -6,27 +6,27 @@ export const adminReportsService = {
    * Platform Revenue Report
    */
   async getRevenueReport({ startDate, endDate, planId, paymentMethod, schoolId }) {
-    const where = { status: 'SUCCESS' };
+    const baseWhere = { status: 'PAID' };
 
     if (schoolId) {
-      where.subscription = { schoolId };
+      baseWhere.schoolId = schoolId;
     }
 
     if (planId) {
-      where.subscription = {
-        ...(where.subscription),
-        planId,
-      };
+      baseWhere.planId = planId;
     }
 
-    if (paymentMethod) {
-      where.paymentMethod = paymentMethod;
+    const validMethods = ['CASH', 'UPI', 'OTHER', 'RAZORPAY'];
+    if (paymentMethod && validMethods.includes(paymentMethod)) {
+      baseWhere.paymentMethod = paymentMethod;
     }
+
+    const where = { ...baseWhere };
 
     if (startDate || endDate) {
-      where.paymentDate = {};
-      if (startDate) where.paymentDate.gte = new Date(`${startDate}T00:00:00.000+05:30`);
-      if (endDate) where.paymentDate.lte = new Date(`${endDate}T23:59:59.999+05:30`);
+      where.createdAt = {};
+      if (startDate) where.createdAt.gte = new Date(`${startDate}T00:00:00.000+05:30`);
+      if (endDate) where.createdAt.lte = new Date(`${endDate}T23:59:59.999+05:30`);
     }
 
     const { year: currentYear, month: currentMonth } = getISTDateParts();
@@ -49,25 +49,27 @@ export const adminReportsService = {
         _count: { id: true },
       }),
       prisma.subscriptionPayment.aggregate({
-        where: { ...where, paymentDate: { gte: startOfYear } },
+        where: { ...baseWhere, createdAt: { gte: startOfYear } },
         _sum: { amount: true },
       }),
       prisma.subscriptionPayment.aggregate({
-        where: { ...where, paymentDate: { gte: startOfCurrentMonth } },
+        where: { ...baseWhere, createdAt: { gte: startOfCurrentMonth } },
         _sum: { amount: true },
       }),
       prisma.subscriptionPayment.aggregate({
-        where: { ...where, paymentDate: { gte: startOfPreviousMonth, lte: endOfPreviousMonth } },
+        where: { ...baseWhere, createdAt: { gte: startOfPreviousMonth, lte: endOfPreviousMonth } },
         _sum: { amount: true },
       }),
       prisma.subscriptionPayment.findMany({
         where,
-        orderBy: { paymentDate: 'desc' },
+        orderBy: { createdAt: 'desc' },
         include: {
+          school: { select: { id: true, name: true, code: true } },
+          plan: { select: { id: true, name: true, durationValue: true, durationUnit: true } },
           subscription: {
-            include: {
-              school: { select: { id: true, name: true, code: true } },
-              plan: { select: { id: true, name: true, billingInterval: true } },
+            select: {
+              id: true,
+              planNameSnapshot: true,
             },
           },
         },
@@ -83,7 +85,7 @@ export const adminReportsService = {
       const amt = Number(p.amount || 0);
 
       // By Plan
-      const planName = p.subscription?.plan?.name || 'Unknown Plan';
+      const planName = p.plan?.name || p.subscription?.planNameSnapshot || 'Unknown Plan';
       byPlan[planName] = (byPlan[planName] || 0) + amt;
 
       // By Payment Method
@@ -91,7 +93,7 @@ export const adminReportsService = {
       byPaymentMethod[method] = (byPaymentMethod[method] || 0) + amt;
 
       // By Month (YYYY-MM)
-      const dateObj = new Date(p.paymentDate);
+      const dateObj = new Date(p.approvedAt || p.createdAt);
       const monthKey = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}`;
       byMonth[monthKey] = (byMonth[monthKey] || 0) + amt;
     });
@@ -109,13 +111,13 @@ export const adminReportsService = {
       },
       recentTransactions: paymentsList.slice(0, 20).map((p) => ({
         id: p.id,
-        date: p.paymentDate,
-        schoolName: p.subscription?.school?.name || 'School',
-        schoolCode: p.subscription?.school?.code || '-',
-        planName: p.subscription?.plan?.name || '-',
+        date: p.approvedAt || p.createdAt,
+        schoolName: p.school?.name || p.subscription?.schoolNameSnapshot || 'School',
+        schoolCode: p.school?.code || '-',
+        planName: p.plan?.name || p.subscription?.planNameSnapshot || '-',
         amount: Number(p.amount),
         paymentMethod: p.paymentMethod,
-        transactionRef: p.transactionRef || p.referenceNumber || '-',
+        transactionRef: p.referenceNumber || p.providerPaymentId || '-',
         status: p.status,
       })),
     };

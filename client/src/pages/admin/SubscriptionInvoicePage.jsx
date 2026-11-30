@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Printer, Loader2 } from 'lucide-react';
 import { subscriptionService } from '../../services/subscriptionService.js';
+import { platformService } from '../../services/platformService.js';
 import { SubscriptionInvoiceCard } from '../../components/admin/SubscriptionInvoiceCard.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Toast } from '../../components/ui/Toast.jsx';
@@ -12,18 +13,27 @@ export const SubscriptionInvoicePage = () => {
   const [searchParams] = useSearchParams();
 
   const [subscription, setSubscription] = useState(null);
+  const [platformContact, setPlatformContact] = useState(null);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
 
   useEffect(() => {
-    const fetchSubscription = async () => {
+    const fetchData = async () => {
       setLoading(true);
       try {
-        const res = await subscriptionService.adminGetSubscriptionById(subscriptionId);
-        if (res.success && res.data) {
-          setSubscription(res.data);
+        const [subRes, contactRes] = await Promise.all([
+          subscriptionService.adminGetSubscriptionById(subscriptionId),
+          platformService.getContactInfo().catch(() => ({ success: false })),
+        ]);
+
+        if (subRes.success && subRes.data) {
+          setSubscription(subRes.data);
         } else {
           setToast({ type: 'danger', message: 'Subscription invoice record not found.' });
+        }
+
+        if (contactRes.success && contactRes.data) {
+          setPlatformContact(contactRes.data);
         }
       } catch (err) {
         setToast({ type: 'danger', message: err.message || 'Failed to load subscription invoice details.' });
@@ -33,7 +43,7 @@ export const SubscriptionInvoicePage = () => {
     };
 
     if (subscriptionId) {
-      fetchSubscription();
+      fetchData();
     }
   }, [subscriptionId]);
 
@@ -52,54 +62,60 @@ export const SubscriptionInvoicePage = () => {
 
   if (loading) {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-2xs space-y-3 max-w-3xl mx-auto my-8">
-        <Loader2 className="w-8 h-8 text-indigo-600 animate-spin mx-auto" />
-        <p className="text-xs text-slate-500 font-medium">Generating subscription invoice details...</p>
+      <div className="min-h-[60vh] flex items-center justify-center p-6">
+        <div className="bg-white rounded-xl border border-slate-200/90 p-8 text-center shadow-xs space-y-3 max-w-sm w-full">
+          <Loader2 className="w-6 h-6 text-slate-700 animate-spin mx-auto" />
+          <p className="text-xs text-slate-600 font-medium">Loading invoice...</p>
+        </div>
       </div>
     );
   }
 
   if (!subscription) {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-2xs space-y-3 max-w-3xl mx-auto my-8">
-        <p className="text-sm font-bold text-slate-900">Subscription Invoice Not Found</p>
-        <p className="text-xs text-slate-500">The requested subscription invoice could not be retrieved.</p>
-        <Button variant="outline" size="sm" onClick={() => navigate('/admin/subscriptions')}>
-          Back to Subscriptions
-        </Button>
+      <div className="min-h-[60vh] flex items-center justify-center p-6">
+        <div className="bg-white rounded-xl border border-slate-200/90 p-8 text-center shadow-xs space-y-3 max-w-sm w-full">
+          <p className="text-sm font-semibold text-slate-900">Invoice Not Found</p>
+          <p className="text-xs text-slate-500">The requested subscription invoice could not be located.</p>
+          <Button variant="outline" size="sm" onClick={() => navigate('/admin/subscriptions')}>
+            Back to Subscriptions
+          </Button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4 pb-12">
+    <div className="min-h-screen bg-slate-50/70 -m-4 sm:-m-6 p-4 sm:p-8 print:bg-white print:p-0 print:m-0 font-sans space-y-6">
       {toast && <Toast type={toast.type} message={toast.message} onClose={() => setToast(null)} />}
 
-      {/* Top Action Header Bar (Hidden during printing) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs print:hidden max-w-4xl mx-auto">
+      {/* Top Minimal Action Bar */}
+      <div className="flex items-center justify-between gap-3 max-w-3xl mx-auto print:hidden">
         <button
+          type="button"
           onClick={() => navigate(-1)}
-          className="flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Subscriptions</span>
         </button>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="primary"
-            size="sm"
-            icon={Printer}
-            onClick={handlePrint}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
-          >
-            Print Business Invoice
-          </Button>
-        </div>
+        <button
+          type="button"
+          onClick={handlePrint}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-2xs hover:bg-slate-50 transition-colors cursor-pointer"
+        >
+          <Printer className="w-3.5 h-3.5 text-slate-500" />
+          <span>Print / PDF</span>
+        </button>
       </div>
 
-      {/* Official Business Subscription Invoice Card */}
-      <SubscriptionInvoiceCard subscription={subscription} school={subscription.school} />
+      {/* Minimalist Professional Invoice */}
+      <SubscriptionInvoiceCard
+        subscription={subscription}
+        school={subscription.school}
+        platformContact={platformContact}
+      />
     </div>
   );
 };

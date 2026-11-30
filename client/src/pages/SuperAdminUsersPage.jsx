@@ -1,6 +1,21 @@
-import React, { useState, useEffect } from 'react';
-import { Users, Plus, Search, Filter, KeyRound, Edit2, Building, UserCheck, RefreshCw, MoreVertical } from 'lucide-react';
-import { Card } from '../components/ui/Card.jsx';
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  Users,
+  Plus,
+  Search,
+  Filter,
+  KeyRound,
+  Edit2,
+  Building,
+  UserCheck,
+  RefreshCw,
+  MoreVertical,
+  ShieldCheck,
+  Mail,
+  Phone,
+  Calendar,
+  Lock,
+} from 'lucide-react';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Input } from '../components/ui/Input.jsx';
@@ -8,8 +23,11 @@ import { Select } from '../components/ui/Select.jsx';
 import { Modal } from '../components/ui/Modal.jsx';
 import { Alert } from '../components/ui/Alert.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
-import { EmptyState } from '../components/ui/EmptyState.jsx';
 import { Dropdown, DropdownItem } from '../components/ui/Dropdown.jsx';
+import { ModulePageHeader } from '../components/ui/ModulePageHeader.jsx';
+import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from '../components/ui/Table.jsx';
+import { Pagination } from '../components/ui/Pagination.jsx';
+import { TableSkeleton } from '../components/ui/Skeleton.jsx';
 import { adminService } from '../services/adminService.js';
 import { formatDate } from '../utils/formatters.js';
 
@@ -54,7 +72,7 @@ export const SuperAdminUsersPage = () => {
     confirmPassword: '',
   });
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -79,11 +97,11 @@ export const SuperAdminUsersPage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [pagination.page, pagination.limit, search, roleFilter]);
 
   useEffect(() => {
     fetchUsers();
-  }, [pagination.page, roleFilter]);
+  }, [fetchUsers]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -178,51 +196,47 @@ export const SuperAdminUsersPage = () => {
   };
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900 text-white p-6 rounded-2xl shadow-lg">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Users className="w-6 h-6 text-indigo-400" />
-            <h1 className="text-xl font-bold">Platform User Directory</h1>
-          </div>
-          <p className="text-xs text-slate-300">
-            Manage global Super Admins, School Administrators, credentials, and access roles across the platform.
-          </p>
-        </div>
-
-        <Button
-          variant="primary"
-          icon={Plus}
-          onClick={() => {
-            setCreateForm({ name: '', email: '', password: '', phone: '' });
-            setIsCreateModalOpen(true);
-          }}
-        >
-          Create Super Admin
-        </Button>
-      </div>
+    <div className="space-y-5 font-sans">
+      <ModulePageHeader
+        title="Platform Users Directory"
+        description="Oversee Super Admins, School Administrators, associated school scopes, credentials, and access roles."
+        actions={
+          <Button
+            variant="primary"
+            size="sm"
+            icon={Plus}
+            onClick={() => {
+              setCreateForm({ name: '', email: '', password: '', phone: '' });
+              setIsCreateModalOpen(true);
+            }}
+          >
+            Create Super Admin
+          </Button>
+        }
+      />
 
       {successMsg && <Alert type="success" message={successMsg} onClose={() => setSuccessMsg(null)} />}
       {error && <Alert type="error" message={error} onClose={() => setError(null)} />}
 
-      {/* Filter Bar */}
-      <Card className="p-4 bg-white">
+      {/* Filter and Search Bar */}
+      <div className="bg-white p-3.5 rounded-xl border border-slate-200/90 shadow-2xs">
         <form onSubmit={handleSearchSubmit} autoComplete="off" className="flex flex-col sm:flex-row items-center gap-3">
-          <div className="relative flex-1 w-full">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <div className="flex-1 w-full">
             <Input
-              placeholder="Search user by name, email, or phone..."
+              placeholder="Search user by name, email, or phone number..."
+              icon={Search}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 text-xs"
             />
           </div>
 
-          <div className="w-full sm:w-48">
+          <div className="w-full sm:w-56">
             <Select
               value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
+              onChange={(e) => {
+                setRoleFilter(e.target.value);
+                setPagination((p) => ({ ...p, page: 1 }));
+              }}
               options={[
                 { value: '', label: 'All Roles' },
                 { value: 'SUPER_ADMIN', label: 'Super Admin' },
@@ -231,70 +245,82 @@ export const SuperAdminUsersPage = () => {
             />
           </div>
 
-          <Button type="submit" variant="secondary" icon={Filter} size="sm">
+          <Button type="submit" variant="secondary" size="sm" icon={Filter}>
             Filter
           </Button>
 
           <Button
             type="button"
-            variant="neutral"
-            icon={RefreshCw}
+            variant="outline"
             size="sm"
+            icon={RefreshCw}
             onClick={fetchUsers}
-          />
+          >
+            Refresh
+          </Button>
         </form>
-      </Card>
+      </div>
 
       {/* Users Table */}
-      <Card className="p-0 overflow-hidden">
-        {loading ? (
-          <div className="flex flex-col items-center justify-center p-12 gap-2">
-            <Spinner size="lg" />
-            <p className="text-xs text-slate-500 font-medium">Loading platform users...</p>
-          </div>
-        ) : users.length === 0 ? (
-          <EmptyState title="No Users Found" description="Try adjusting search or role filter." />
-        ) : (
-          <div className="table-responsive-wrapper overflow-x-auto">
-            <table className="w-full text-left text-xs min-w-[750px]">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
-                <tr>
-                  <th className="p-3.5">User Name & Email</th>
-                  <th className="p-3.5">Role</th>
-                  <th className="p-3.5">Phone</th>
-                  <th className="p-3.5">Associated School(s)</th>
-                  <th className="p-3.5">Created Date</th>
-                  <th className="p-3.5 text-center">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
-                {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="p-3.5">
-                      <div className="font-bold text-slate-900">{u.name}</div>
-                      <div className="text-slate-500 font-mono text-[11px]">{u.email}</div>
-                    </td>
+      {loading ? (
+        <TableSkeleton rows={7} cols={6} />
+      ) : (
+        <>
+          <Table minWidth="min-w-[850px]">
+            <TableHeader>
+              <TableRow>
+                <TableHead>User & Email</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead>Phone</TableHead>
+                <TableHead>Associated School(s)</TableHead>
+                <TableHead>Created Date</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {users.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-12 text-slate-400 text-xs">
+                    No users matching criteria found.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                users.map((u) => (
+                  <TableRow key={u.id}>
+                    <TableCell className="font-bold text-slate-900">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold text-xs shrink-0 border border-indigo-100">
+                          {u.name.charAt(0).toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <span className="block text-xs font-bold text-slate-900 truncate max-w-[170px]">{u.name}</span>
+                          <span className="text-[10px] text-slate-400 font-mono block truncate">{u.email}</span>
+                        </div>
+                      </div>
+                    </TableCell>
 
-                    <td className="p-3.5">
+                    <TableCell>
                       <Badge variant={u.role === 'SUPER_ADMIN' ? 'danger' : 'indigo'}>
                         {u.role}
                       </Badge>
-                    </td>
+                    </TableCell>
 
-                    <td className="p-3.5 font-mono">{u.phone || '-'}</td>
+                    <TableCell className="font-mono text-xs text-slate-600 font-medium">
+                      {u.phone || '-'}
+                    </TableCell>
 
-                    <td className="p-3.5">
+                    <TableCell>
                       {Array.isArray(u.schools) && u.schools.length > 0 ? (
-                        <div className="space-y-0.5">
+                        <div className="flex flex-wrap gap-1">
                           {u.schools.map((s) => (
                             <span
                               key={s.id}
-                              className="inline-flex items-center gap-1 bg-slate-100 text-slate-800 text-[10px] font-semibold px-2 py-0.5 rounded border border-slate-200 mr-1"
+                              className="inline-flex items-center gap-1 bg-slate-100 text-slate-800 text-[10px] font-semibold px-2 py-0.5 rounded-md border border-slate-200"
                             >
                               <Building className="w-3 h-3 text-indigo-600" />
-                              {s.name} ({s.code})
+                              <span>{s.name} ({s.code})</span>
                               {s.isOwner && (
-                                <span className="text-[9px] font-bold text-emerald-600 bg-emerald-50 px-1 rounded">
+                                <span className="text-[9px] font-bold text-emerald-700 bg-emerald-100/70 px-1 rounded">
                                   Owner
                                 </span>
                               )}
@@ -302,17 +328,19 @@ export const SuperAdminUsersPage = () => {
                           ))}
                         </div>
                       ) : (
-                        <span className="text-slate-400 italic">Platform Level / Global</span>
+                        <span className="text-slate-400 italic text-[11px]">Platform Level / Global</span>
                       )}
-                    </td>
+                    </TableCell>
 
-                    <td className="p-3.5">{formatDate(u.createdAt)}</td>
+                    <TableCell className="font-mono text-xs text-slate-500">
+                      {formatDate(u.createdAt)}
+                    </TableCell>
 
-                    <td className="p-3.5 text-center">
+                    <TableCell className="text-right">
                       <Dropdown
                         align="right"
                         trigger={
-                          <button className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors">
+                          <button className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer">
                             <MoreVertical className="w-4 h-4" />
                           </button>
                         }
@@ -327,14 +355,21 @@ export const SuperAdminUsersPage = () => {
                           Reset Password
                         </DropdownItem>
                       </Dropdown>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+
+          <Pagination
+            page={pagination.page}
+            limit={pagination.limit}
+            total={pagination.total}
+            onPageChange={(p) => setPagination((prev) => ({ ...prev, page: p }))}
+          />
+        </>
+      )}
 
       {/* MODAL 1: Create Super Admin */}
       {isCreateModalOpen && (
@@ -344,55 +379,47 @@ export const SuperAdminUsersPage = () => {
           title="Create New Super Admin Account"
           size="md"
         >
-          <form onSubmit={handleCreateSubmit} autoComplete="off" className="space-y-4">
-            <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Full Name *</label>
+          <form onSubmit={handleCreateSubmit} autoComplete="off" className="space-y-4 text-xs font-sans">
+            <Input
+              label="Full Name *"
+              placeholder="Full Name"
+              value={createForm.name}
+              onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
+              required
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
-                placeholder="Full Name"
-                value={createForm.name}
-                onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
+                label="Email Address *"
+                type="email"
+                placeholder="Email Address"
+                value={createForm.email}
+                onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
                 required
+              />
+
+              <Input
+                label="Phone Number"
+                placeholder="Phone Number"
+                value={createForm.phone}
+                onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })}
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Email Address *</label>
-                <Input
-                  type="email"
-                  placeholder="Email Address"
-                  value={createForm.email}
-                  onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
-                  required
-                />
-              </div>
+            <Input
+              label="Initial Password *"
+              type="password"
+              placeholder="Password (min 8 chars)"
+              value={createForm.password}
+              onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
+              required
+            />
 
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Phone Number</label>
-                <Input
-                  placeholder="Phone Number"
-                  value={createForm.phone}
-                  onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Initial Password *</label>
-              <Input
-                type="password"
-                placeholder="Password"
-                value={createForm.password}
-                onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
-                required
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-              <Button variant="secondary" onClick={() => setIsCreateModalOpen(false)}>
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+              <Button variant="outline" size="sm" onClick={() => setIsCreateModalOpen(false)}>
                 Cancel
               </Button>
-              <Button variant="primary" type="submit" loading={submitting}>
+              <Button variant="primary" size="sm" type="submit" loading={submitting}>
                 Create Super Admin
               </Button>
             </div>
@@ -408,41 +435,35 @@ export const SuperAdminUsersPage = () => {
           title={`Edit User Profile: ${selectedUser.name}`}
           size="md"
         >
-          <form onSubmit={handleEditSubmit} autoComplete="off" className="space-y-4">
-            <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Full Name *</label>
+          <form onSubmit={handleEditSubmit} autoComplete="off" className="space-y-4 text-xs font-sans">
+            <Input
+              label="Full Name *"
+              value={editForm.name}
+              onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+              required
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input
-                value={editForm.name}
-                onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                label="Email Address *"
+                type="email"
+                value={editForm.email}
+                onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
                 required
+              />
+
+              <Input
+                label="Phone Number"
+                value={editForm.phone}
+                onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Email Address *</label>
-                <Input
-                  type="email"
-                  value={editForm.email}
-                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Phone Number</label>
-                <Input
-                  value={editForm.phone}
-                  onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-              <Button variant="secondary" onClick={() => setIsEditModalOpen(false)}>
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+              <Button variant="outline" size="sm" onClick={() => setIsEditModalOpen(false)}>
                 Cancel
               </Button>
-              <Button variant="primary" type="submit" loading={submitting}>
+              <Button variant="primary" size="sm" type="submit" loading={submitting}>
                 Save Profile Changes
               </Button>
             </div>
@@ -455,27 +476,25 @@ export const SuperAdminUsersPage = () => {
         <Modal
           isOpen={isRoleModalOpen}
           onClose={() => setIsRoleModalOpen(false)}
-          title={`Change Role: ${selectedUser.email}`}
+          title={`Change Access Role: ${selectedUser.email}`}
           size="md"
         >
-          <form onSubmit={handleRoleSubmit} autoComplete="off" className="space-y-4">
-            <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Select Role *</label>
-              <Select
-                value={roleForm.role}
-                onChange={(e) => setRoleForm({ role: e.target.value })}
-                options={[
-                  { value: 'SUPER_ADMIN', label: 'SUPER_ADMIN (Full Platform Access)' },
-                  { value: 'SCHOOL_ADMIN', label: 'SCHOOL_ADMIN (School Scoped)' },
-                ]}
-              />
-            </div>
+          <form onSubmit={handleRoleSubmit} autoComplete="off" className="space-y-4 text-xs font-sans">
+            <Select
+              label="Select Role *"
+              value={roleForm.role}
+              onChange={(e) => setRoleForm({ role: e.target.value })}
+              options={[
+                { value: 'SUPER_ADMIN', label: 'SUPER_ADMIN (Full Platform Access)' },
+                { value: 'SCHOOL_ADMIN', label: 'SCHOOL_ADMIN (School Scoped)' },
+              ]}
+            />
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-              <Button variant="secondary" onClick={() => setIsRoleModalOpen(false)}>
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+              <Button variant="outline" size="sm" onClick={() => setIsRoleModalOpen(false)}>
                 Cancel
               </Button>
-              <Button variant="primary" type="submit" loading={submitting}>
+              <Button variant="primary" size="sm" type="submit" loading={submitting}>
                 Update Role
               </Button>
             </div>
@@ -488,37 +507,33 @@ export const SuperAdminUsersPage = () => {
         <Modal
           isOpen={isResetPasswordModalOpen}
           onClose={() => setIsResetPasswordModalOpen(false)}
-          title={`Reset Password for ${selectedUser.email}`}
+          title={`Reset Password: ${selectedUser.email}`}
           size="md"
         >
-          <form onSubmit={handleResetPasswordSubmit} autoComplete="off" className="space-y-4">
-            <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">New Password *</label>
-              <Input
-                type="password"
-                placeholder="New Password"
-                value={passwordForm.newPassword}
-                onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
-                required
-              />
-            </div>
+          <form onSubmit={handleResetPasswordSubmit} autoComplete="off" className="space-y-4 text-xs font-sans">
+            <Input
+              label="New Password *"
+              type="password"
+              placeholder="New Password"
+              value={passwordForm.newPassword}
+              onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+              required
+            />
 
-            <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Confirm New Password *</label>
-              <Input
-                type="password"
-                placeholder="Confirm Password"
-                value={passwordForm.confirmPassword}
-                onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
-                required
-              />
-            </div>
+            <Input
+              label="Confirm New Password *"
+              type="password"
+              placeholder="Confirm Password"
+              value={passwordForm.confirmPassword}
+              onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+              required
+            />
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-              <Button variant="secondary" onClick={() => setIsResetPasswordModalOpen(false)}>
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+              <Button variant="outline" size="sm" onClick={() => setIsResetPasswordModalOpen(false)}>
                 Cancel
               </Button>
-              <Button variant="danger" type="submit" loading={submitting}>
+              <Button variant="danger" size="sm" type="submit" loading={submitting}>
                 Reset Password
               </Button>
             </div>

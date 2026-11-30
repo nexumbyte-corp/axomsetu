@@ -1,253 +1,320 @@
-import React from 'react';
-import { Badge } from '../ui/Badge.jsx';
+import { useState, useEffect } from 'react';
 import { formatDate } from '../../utils/formatters.js';
+import { amountToWords } from '../../utils/numberToWords.js';
 import { BRAND_CONFIG } from '../../config/brandConfig.js';
-import { Check, ShieldCheck, Award } from 'lucide-react';
+import { platformService } from '../../services/platformService.js';
+import { Check } from 'lucide-react';
 
-export const SubscriptionInvoiceCard = ({ subscription, school }) => {
+/**
+ * Minimalist Professional B2B SaaS Subscription Invoice.
+ * Executive, clean, and typography-focused design inspired by Stripe & Linear invoices.
+ * Sourced dynamically with platform contact and 100% compliant without hardcoded GSTIN.
+ */
+export const SubscriptionInvoiceCard = ({ subscription, school, platformContact: propContact }) => {
+  const [platformContact, setPlatformContact] = useState(propContact || null);
+
+  useEffect(() => {
+    if (!propContact) {
+      platformService
+        .getContactInfo()
+        .then((res) => {
+          if (res?.success && res?.data) {
+            setPlatformContact(res.data);
+          }
+        })
+        .catch(() => {});
+    } else {
+      setPlatformContact(propContact);
+    }
+  }, [propContact]);
+
   if (!subscription) return null;
 
   const targetSchool = school || subscription.school || {
-    name: subscription.schoolName || 'Partner School',
-    code: subscription.schoolCode || '-',
-    email: subscription.schoolEmail || subscription.email || '-',
-    phone: subscription.phone || '-',
-    address: subscription.address || '-',
+    name: subscription.schoolName || 'Partner Institution',
+    code: subscription.schoolCode || 'SCH-0000',
+    email: subscription.schoolEmail || subscription.email || '',
+    phone: subscription.phone || '',
+    address: subscription.address || '',
   };
 
-  const invoiceNo = `INV-SUB-${new Date(subscription.createdAt || subscription.startDate || Date.now()).getFullYear()}-${String(subscription.id || '').slice(-6).toUpperCase()}`;
-  
+  const invoiceYear = new Date(subscription.createdAt || subscription.startDate || Date.now()).getFullYear();
+  const invoiceSuffix = String(subscription.id || '').replace(/-/g, '').slice(-6).toUpperCase() || '000000';
+  const invoiceNo = `INV-${invoiceYear}-${invoiceSuffix}`;
+
   const formatCurrency = (val) =>
-    new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val || 0);
+    new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 0,
+    }).format(val || 0);
 
   const defaultFeatures = [
-    'Student Admission & Comprehensive Profiles',
-    'Fee Structures & Instant Digital Receipts',
-    'Staff Payroll & Monthly Salary Disbursements',
-    'Academic Year & Class/Section Setup',
-    'Financial PDF & Excel Administrative Reports',
-    'Expense Ledgers & Vendor Tracking',
-    'Hostel Room & Mess Fee Allocation',
-    'Role-Based Staff Access Control',
+    'Student Information System & Admissions',
+    'Fee Structure Engine & Digital Receipts',
+    'Staff Directory & Monthly Payroll',
+    'Academic Year, Sections & Streams',
+    'Financial Ledger & Administrative Reports',
+    'Hostel & Resident Inventory Management',
+    'Role-Based Granular Access Control',
   ];
 
   const planFeatures = Array.isArray(subscription.plan?.features) && subscription.plan.features.length > 0
     ? subscription.plan.features.map((f) => (typeof f === 'string' ? f : f.name))
-    : (Array.isArray(subscription.features) ? subscription.features : defaultFeatures);
+    : Array.isArray(subscription.features)
+      ? subscription.features
+      : defaultFeatures;
 
-  const basePrice = Number(subscription.basePriceSnapshot || subscription.basePrice || subscription.finalPriceSnapshot || subscription.finalPrice || 0);
+  const basePrice = Number(
+    subscription.basePriceSnapshot ||
+      subscription.basePrice ||
+      subscription.finalPriceSnapshot ||
+      subscription.finalPrice ||
+      0
+  );
   const discount = Number(subscription.discountSnapshot || subscription.discount || 0);
   const finalPrice = Number(subscription.finalPriceSnapshot || subscription.finalPrice || 0);
+
+  // Dynamic Super Admin Support Contacts
+  const supportEmail = platformContact?.supportEmail || BRAND_CONFIG.supportEmail || 'support@axomsetu.com';
+  const supportPhone = platformContact?.supportPhone || BRAND_CONFIG.supportPhone || '+91 98765 43210';
+  const supportAddress = platformContact?.address || BRAND_CONFIG.supportAddress || 'Guwahati, Assam, India';
+  const platformTitle = platformContact?.platformName || BRAND_CONFIG.productName || 'AXOMSETU';
+  const companyTitle = BRAND_CONFIG.companyName || 'NEXUMBYTE';
+  const rawWebsite = BRAND_CONFIG.website || 'https://axomsetu.com';
+  const cleanWebsite = rawWebsite.replace(/^https?:\/\//, '');
+
+  const isEnterprise = Boolean(
+    subscription.isEnterpriseSnapshot ||
+      subscription.isEnterprise ||
+      subscription.plan?.isEnterprise ||
+      subscription.plan?.type === 'ENTERPRISE'
+  );
+
+  const paymentStatus = subscription.paymentStatus || 'PAID';
+  const isPaid = paymentStatus === 'PAID';
+  const wordsAmount = amountToWords(finalPrice);
+  const planName = subscription.planNameSnapshot || subscription.planName || subscription.plan?.name || 'Standard School Plan';
+  const studentLimit = subscription.maxStudentLimitSnapshot || subscription.maxStudentLimit;
+  const duration = subscription.durationSnapshot || subscription.duration || 'Standard Term';
 
   return (
     <div
       id="printable-subscription-invoice"
-      className="bg-white rounded-2xl border border-slate-300 shadow-sm p-6 sm:p-10 max-w-4xl mx-auto space-y-6 relative overflow-hidden print:border-none print:shadow-none print:p-0 print:m-0 print:max-w-none"
+      className="bg-white rounded-xl border border-slate-200/90 shadow-[0_2px_16px_rgba(0,0,0,0.04)] max-w-3xl mx-auto p-8 sm:p-12 font-sans text-slate-800 print:border-none print:shadow-none print:p-0 print:m-0 print:max-w-none"
     >
-      {/* Top Banner Status Bar */}
-      <div className="flex items-center justify-between pb-3 border-b border-slate-200 text-xs">
-        <div className="flex items-center gap-2">
-          <span className="font-bold text-slate-400 uppercase tracking-widest text-[9px]">Invoice No:</span>
-          <span className="font-mono font-black text-indigo-700 text-xs">{invoiceNo}</span>
-          <Badge variant={subscription.status === 'EXPIRED' ? 'danger' : 'success'} size="sm">
-            {subscription.status || 'ACTIVE'}
-          </Badge>
-        </div>
-        <span className="font-mono font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md text-[10px] uppercase border border-slate-200">
-          OFFICIAL B2B INVOICE
-        </span>
-      </div>
-
-      {/* Header Block */}
-      <div className="flex flex-col sm:flex-row justify-between items-start gap-6 border-b border-slate-200 pb-6">
-        <div className="space-y-2">
-          <div className="flex items-center gap-3">
-            <img src="/app-icon.png" alt="Logo" className="w-11 h-11 rounded-xl object-cover shadow-2xs" />
-            <div>
-              <h1 className="text-xl font-black text-slate-900 tracking-tight">{BRAND_CONFIG.productName}</h1>
-              <span className="text-xs font-bold text-slate-500 block">{BRAND_CONFIG.companyName}</span>
-            </div>
+      {/* 1. MINIMALIST BRAND & INVOICE HEADER */}
+      <div className="flex flex-col sm:flex-row justify-between items-start gap-6 pb-8 border-b border-slate-200">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-xl font-bold tracking-tight text-slate-900">{platformTitle}</span>
+            <span className="text-slate-300">/</span>
+            <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">{companyTitle}</span>
           </div>
-          <p className="text-[11px] text-slate-500 leading-relaxed max-w-sm">
-            Next-Generation SaaS Institutional Operations Platform<br />
-            Support: {BRAND_CONFIG.supportEmail} | GSTIN: 18AAACN9012K1Z9
-          </p>
-        </div>
-
-        <div className="text-left sm:text-right space-y-1 text-xs">
-          <div className="font-mono font-bold text-slate-900">
-            Issue Date: <span className="text-slate-700">{formatDate(subscription.createdAt || subscription.startDate || new Date())}</span>
-          </div>
-          <div className="font-mono text-slate-500">
-            Payment Status: <span className="font-bold text-emerald-600 uppercase">{subscription.paymentStatus || 'PAID'}</span>
-          </div>
-          <div className="font-mono text-slate-500">
-            Payment Provider: <span className="font-semibold text-slate-800 uppercase">{subscription.paymentProvider || subscription.paymentMethod || 'MANUAL'}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Client & Contract Details */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-        <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-1.5">
-          <h4 className="font-bold text-slate-900 uppercase text-[9px] tracking-wider text-indigo-600 border-b border-slate-200 pb-1">
-            Billed To (Institution Client)
-          </h4>
-          <div className="space-y-1 text-slate-700">
-            <h3 className="text-sm font-bold text-slate-900">{targetSchool.name}</h3>
-            <p className="font-mono text-[11px] text-slate-500">School Code: {targetSchool.code}</p>
-            {targetSchool.email && <p className="text-[11px]">Email: {targetSchool.email}</p>}
-            {targetSchool.phone && <p className="text-[11px]">Phone: {targetSchool.phone}</p>}
-            {targetSchool.address && <p className="text-[11px] text-slate-600 leading-relaxed">Address: {targetSchool.address}</p>}
-          </div>
-        </div>
-
-        <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-1.5">
-          <h4 className="font-bold text-slate-900 uppercase text-[9px] tracking-wider text-indigo-600 border-b border-slate-200 pb-1">
-            Subscription Contract Terms
-          </h4>
-          <div className="space-y-1.5 text-[11px]">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Plan Tier:</span>
-              <span className="font-bold text-slate-900">
-                {subscription.planNameSnapshot || subscription.planName || subscription.plan?.name}
-                {(subscription.isEnterpriseSnapshot || subscription.plan?.isEnterprise) && (
-                  <span className="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-purple-100 text-purple-800 border border-purple-200">
-                    ENTERPRISE
-                  </span>
-                )}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Student Capacity Limit:</span>
-              <span className="font-mono font-bold text-indigo-700">
-                {subscription.maxStudentLimitSnapshot || subscription.maxStudentLimit
-                  ? `${subscription.maxStudentLimitSnapshot || subscription.maxStudentLimit} Active Students`
-                  : 'Unlimited Capacity'}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Validity Period:</span>
-              <span className="font-mono font-semibold text-slate-900">
-                {formatDate(subscription.startDate)} to {formatDate(subscription.endDate, 'Unlimited')}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Line Items Table */}
-      <div className="space-y-2">
-        <h4 className="text-[10px] font-bold text-slate-900 uppercase tracking-wider">Billing Line Items</h4>
-        <div className="border border-slate-200 rounded-xl overflow-x-auto table-responsive-wrapper">
-          <table className="w-full text-left text-xs min-w-[500px]">
-            <thead className="bg-slate-100 text-slate-700 font-bold uppercase text-[9px] border-b border-slate-200">
-              <tr>
-                <th className="py-2.5 px-3">Description / Plan Tier</th>
-                <th className="py-2.5 px-3 text-center">Billing Cycle</th>
-                <th className="py-2.5 px-3 text-center">Student Capacity</th>
-                <th className="py-2.5 px-3 text-right">Amount (₹)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 font-medium">
-              <tr>
-                <td className="py-3 px-3">
-                  <span className="font-bold text-slate-900 block">
-                    {subscription.planNameSnapshot || subscription.planName || subscription.plan?.name}
-                  </span>
-                  <span className="text-[11px] text-slate-500 block">
-                    Institutional SaaS Operations Platform Access & License Key
-                  </span>
-                </td>
-                <td className="py-3 px-3 text-center text-slate-600 font-medium">
-                  {subscription.durationSnapshot || subscription.duration || 'Standard Term'}
-                </td>
-                <td className="py-3 px-3 text-center font-mono font-semibold text-indigo-700">
-                  {subscription.maxStudentLimitSnapshot || subscription.maxStudentLimit
-                    ? `${subscription.maxStudentLimitSnapshot || subscription.maxStudentLimit} Active`
-                    : 'Unlimited'}
-                </td>
-                <td className="py-3 px-3 text-right font-mono font-bold text-slate-900">
-                  {formatCurrency(basePrice > 0 ? basePrice : finalPrice)}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Amount Calculation Summary */}
-      <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-        <div className="flex flex-col sm:flex-row items-start justify-between gap-4">
-          <div className="space-y-1 text-xs max-w-sm">
-            <span className="text-[9px] font-bold uppercase text-slate-400 tracking-wider block">Remarks & Notes</span>
-            <p className="italic text-slate-600 text-[11px]">
-              "{subscription.remarks || 'Standard SaaS subscription fee payment. All core operational modules unlocked.'}"
+          <div className="mt-2 text-xs text-slate-500 space-y-0.5 leading-relaxed">
+            <p>{supportAddress}</p>
+            <p>
+              <span>{supportEmail}</span>
+              <span className="mx-1.5 text-slate-300">&bull;</span>
+              <span>{supportPhone}</span>
+              <span className="mx-1.5 text-slate-300">&bull;</span>
+              <span>{cleanWebsite}</span>
             </p>
           </div>
+        </div>
 
-          <div className="w-full sm:w-64 space-y-2 text-xs border-t sm:border-t-0 pt-2 sm:pt-0">
-            <div className="flex justify-between text-slate-600">
-              <span>Base Subscription Fee:</span>
-              <span className="font-mono">{formatCurrency(basePrice > 0 ? basePrice : finalPrice)}</span>
-            </div>
-            {discount > 0 && (
-              <div className="flex justify-between text-emerald-600 font-semibold">
-                <span>Applied Discount:</span>
-                <span className="font-mono">- {formatCurrency(discount)}</span>
-              </div>
+        <div className="text-left sm:text-right space-y-1.5">
+          <div className="flex sm:justify-end items-center gap-2">
+            <span className="text-xs font-semibold uppercase tracking-widest text-slate-400">Invoice</span>
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium tracking-wide ${
+                isPaid
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'bg-amber-50 text-amber-700'
+              }`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${isPaid ? 'bg-emerald-600' : 'bg-amber-600'}`} />
+              {isPaid ? 'Paid' : paymentStatus}
+            </span>
+          </div>
+          <p className="font-mono text-sm font-semibold text-slate-900 tracking-tight">{invoiceNo}</p>
+          <p className="text-xs text-slate-500">
+            Issued on {formatDate(subscription.createdAt || subscription.startDate || new Date())}
+          </p>
+        </div>
+      </div>
+
+      {/* 2. REFINED TWO-COLUMN BILATERAL METADATA */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 py-8 border-b border-slate-200 text-xs">
+        {/* Billed To */}
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Billed To</p>
+          <div className="pt-0.5">
+            <p className="text-sm font-semibold text-slate-900">{targetSchool.name}</p>
+            {targetSchool.code && (
+              <p className="font-mono text-[11px] text-slate-500 mt-0.5">Code: {targetSchool.code}</p>
             )}
-            <div className="flex justify-between text-slate-600">
-              <span>Taxes & GST (0%):</span>
-              <span className="font-mono">₹0</span>
+            {targetSchool.address && (
+              <p className="text-slate-600 leading-relaxed mt-1 max-w-xs">{targetSchool.address}</p>
+            )}
+            <div className="mt-1.5 space-y-0.5 text-slate-500">
+              {targetSchool.email && <p>{targetSchool.email}</p>}
+              {targetSchool.phone && <p>{targetSchool.phone}</p>}
             </div>
-            <div className="flex justify-between text-sm font-extrabold text-slate-900 border-t border-slate-200 pt-2">
-              <span>Total Paid Amount:</span>
-              <span className="font-mono text-indigo-600 text-base">{formatCurrency(finalPrice)}</span>
+          </div>
+        </div>
+
+        {/* Subscription Contract Specifications */}
+        <div className="space-y-1.5 sm:pl-4 sm:border-l sm:border-slate-100">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Subscription Details</p>
+          <div className="pt-0.5 space-y-2">
+            <div className="flex justify-between items-baseline">
+              <span className="text-slate-500">Plan Tier</span>
+              <span className="font-medium text-slate-900">
+                {planName} {isEnterprise && <span className="text-[10px] text-purple-700 uppercase font-bold ml-1">(Enterprise)</span>}
+              </span>
+            </div>
+            <div className="flex justify-between items-baseline">
+              <span className="text-slate-500">Billing Cycle</span>
+              <span className="font-medium text-slate-900">{duration}</span>
+            </div>
+            <div className="flex justify-between items-baseline">
+              <span className="text-slate-500">Student Capacity</span>
+              <span className="font-medium text-slate-900">
+                {studentLimit ? `${Number(studentLimit).toLocaleString('en-IN')} students` : 'Unlimited'}
+              </span>
+            </div>
+            <div className="flex justify-between items-baseline">
+              <span className="text-slate-500">Validity Period</span>
+              <span className="font-medium text-slate-900">
+                {formatDate(subscription.startDate)} &ndash; {formatDate(subscription.endDate, 'Unlimited')}
+              </span>
+            </div>
+            <div className="flex justify-between items-baseline">
+              <span className="text-slate-500">Payment Method</span>
+              <span className="font-medium text-slate-900 uppercase">
+                {subscription.paymentProvider || subscription.paymentMethod || 'Bank Transfer / Manual'}
+              </span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* INCLUDED PLAN FEATURES GRID */}
-      <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-        <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-          <Award className="w-4 h-4 text-indigo-600" />
-          <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-            Active Included Plan Features & Operational Modules
-          </h4>
-        </div>
+      {/* 3. CLEAN LINE ITEMS TABLE */}
+      <div className="pt-8 pb-6">
+        <table className="w-full text-left text-xs">
+          <thead>
+            <tr className="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <th className="pb-3 font-semibold">Description</th>
+              <th className="pb-3 text-center font-semibold">Term</th>
+              <th className="pb-3 text-center font-semibold">Capacity</th>
+              <th className="pb-3 text-right font-semibold">Amount</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            <tr>
+              <td className="py-4 pr-4">
+                <p className="text-sm font-semibold text-slate-900">{planName} Subscription</p>
+                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                  Cloud platform license covering Student Information, Admissions, Fee Management, Staff Payroll, Financial Ledger & Administration.
+                </p>
+              </td>
+              <td className="py-4 px-2 text-center text-slate-600 whitespace-nowrap align-top pt-4">
+                {duration}
+              </td>
+              <td className="py-4 px-2 text-center text-slate-600 whitespace-nowrap align-top pt-4">
+                {studentLimit ? `${Number(studentLimit).toLocaleString('en-IN')}` : 'Unlimited'}
+              </td>
+              <td className="py-4 pl-4 text-right font-mono font-medium text-slate-900 text-sm whitespace-nowrap align-top pt-4">
+                {formatCurrency(basePrice > 0 ? basePrice : finalPrice)}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-          {planFeatures.map((feat, idx) => (
-            <div key={idx} className="flex items-center gap-2 text-slate-700">
-              <div className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                <Check className="w-3 h-3 stroke-[3]" />
+      {/* 4. TOTALS & AMOUNT IN WORDS */}
+      <div className="border-t border-slate-200 pt-6">
+        <div className="flex flex-col-reverse sm:flex-row justify-between items-start gap-8">
+          {/* Left: Amount in Words & Remarks */}
+          <div className="space-y-3 max-w-sm text-xs">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Amount in Words</p>
+              <p className="text-xs font-medium text-slate-700 mt-0.5">{wordsAmount}</p>
+            </div>
+            {subscription.remarks && (
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Notes</p>
+                <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{subscription.remarks}</p>
               </div>
-              <span className="font-medium">{feat}</span>
+            )}
+          </div>
+
+          {/* Right: Financial Breakdown */}
+          <div className="w-full sm:w-64 space-y-2 text-xs">
+            <div className="flex justify-between text-slate-600">
+              <span>Subtotal</span>
+              <span className="font-mono">{formatCurrency(basePrice > 0 ? basePrice : finalPrice)}</span>
+            </div>
+
+            {discount > 0 && (
+              <div className="flex justify-between text-slate-600">
+                <span>Discount</span>
+                <span className="font-mono text-emerald-600">- {formatCurrency(discount)}</span>
+              </div>
+            )}
+
+            <div className="flex justify-between text-slate-500">
+              <span>Tax (GST)</span>
+              <span className="font-mono">₹0.00 <span className="text-[10px] text-slate-400">(Exempt)</span></span>
+            </div>
+
+            <div className="pt-2 border-t border-slate-200 flex justify-between items-baseline">
+              <span className="text-sm font-semibold text-slate-900">Total Paid</span>
+              <span className="font-mono text-xl font-bold text-slate-900 tracking-tight">
+                {formatCurrency(finalPrice)}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 5. INCLUDED CAPABILITIES (MINIMALIST BULLET GRID) */}
+      <div className="mt-10 pt-6 border-t border-slate-100">
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-3">
+          Plan Entitlements Included
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-xs text-slate-600">
+          {planFeatures.map((feat, idx) => (
+            <div key={idx} className="flex items-center gap-2">
+              <Check className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <span className="truncate">{feat}</span>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Official Signatory & Seal Section */}
-      <div className="pt-6 grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs font-semibold text-slate-700 border-t border-slate-200">
-        <div className="space-y-1">
-          <div className="flex items-center gap-1.5 text-emerald-700 font-bold">
-            <ShieldCheck className="w-4 h-4" />
-            <span>Verified Official Subscription Receipt</span>
-          </div>
-          <p className="text-[10px] text-slate-400 leading-tight">
-            This is a computer-generated tax invoice issued by AxomSetu Platform.<br />
-            No physical signature is required. Verified for institutional accounting.
+      {/* 6. MINIMALIST FOOTER & SUPPORT CONTACT */}
+      <div className="mt-10 pt-6 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 text-[11px] text-slate-500">
+        <div>
+          <p className="text-slate-600 font-medium">
+            Questions? Contact billing at{' '}
+            <a href={`mailto:${supportEmail}`} className="text-slate-900 underline hover:text-indigo-600">
+              {supportEmail}
+            </a>
+            {' '}or{' '}
+            <a href={`tel:${supportPhone}`} className="text-slate-900 underline hover:text-indigo-600">
+              {supportPhone}
+            </a>
+          </p>
+          <p className="mt-0.5 text-slate-400">
+            {platformTitle} Cloud Software &bull; Digitally authenticated computer-generated receipt.
           </p>
         </div>
 
-        <div className="text-right space-y-2">
-          <div className="w-40 border-b border-slate-300 ml-auto pb-1">
-            <span className="text-[10px] text-slate-400 block uppercase font-bold">AxomSetu Super Admin</span>
-          </div>
-          <span className="text-xs font-bold text-slate-800 block">Authorized Signatory</span>
+        <div className="text-left sm:text-right shrink-0">
+          <p className="font-semibold text-slate-900">{companyTitle}</p>
+          <p className="text-slate-400">{cleanWebsite}</p>
         </div>
       </div>
     </div>

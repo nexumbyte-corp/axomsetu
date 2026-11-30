@@ -16,6 +16,10 @@ import {
   Plus,
   Receipt,
   Calculator,
+  Users,
+  TrendingUp,
+  BarChart3,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth.js';
 import { authService } from '../services/auth.service.js';
@@ -34,16 +38,16 @@ import { BRAND_CONFIG } from '../config/brandConfig.js';
 import { BrandLogo } from '../components/common/BrandLogo.jsx';
 
 const SUPER_ADMIN_ROUTE_TITLE_MAP = {
-  '/admin/dashboard': 'Dashboard',
-  '/admin/schools': 'Schools',
+  '/admin/dashboard': 'Platform Dashboard',
+  '/admin/schools': 'Schools Directory',
   '/admin/plans': 'Subscription Plans',
   '/admin/plans/new': 'Create Subscription Plan',
-  '/admin/subscriptions': 'Subscriptions',
-  '/admin/users': 'Users Directory',
-  '/admin/payments': 'Payment History',
-  '/admin/reports/revenue': 'Revenue Report',
-  '/admin/reports/growth': 'Growth Report',
-  '/admin/audit-logs': 'Audit Logs',
+  '/admin/subscriptions': 'Subscriptions Management',
+  '/admin/users': 'Platform Users Directory',
+  '/admin/payments': 'Payment History & Ledger',
+  '/admin/reports/revenue': 'Platform Revenue Report',
+  '/admin/reports/growth': 'Growth & Expansion Report',
+  '/admin/audit-logs': 'System Audit Logs',
   '/admin/platform': 'Platform Settings',
   '/admin/settings': 'Platform Settings',
 };
@@ -149,15 +153,23 @@ export const SuperAdminLayout = () => {
       ],
     },
     {
-      title: 'FINANCIAL & AUDIT',
+      title: 'USERS & ACCESS',
       items: [
-        { label: 'Payments', path: '/admin/payments', icon: Receipt },
-        { label: 'Audit Logs', path: '/admin/audit-logs', icon: FileText },
+        { label: 'Users Directory', path: '/admin/users', icon: Users },
       ],
     },
     {
-      title: 'SYSTEM',
+      title: 'FINANCIAL & ANALYTICS',
       items: [
+        { label: 'Payment Ledger', path: '/admin/payments', icon: Receipt },
+        { label: 'Revenue Report', path: '/admin/reports/revenue', icon: TrendingUp },
+        { label: 'Growth Report', path: '/admin/reports/growth', icon: BarChart3 },
+      ],
+    },
+    {
+      title: 'GOVERNANCE & SYSTEM',
+      items: [
+        { label: 'Audit Logs', path: '/admin/audit-logs', icon: FileText },
         { label: 'Platform Settings', path: '/admin/platform', icon: Settings },
       ],
     },
@@ -177,12 +189,20 @@ export const SuperAdminLayout = () => {
     }
   };
 
+  const handleQuickAddSchool = () => {
+    if (location.pathname === '/admin/schools') {
+      window.dispatchEvent(new Event('open-create-school-modal'));
+    } else {
+      navigate('/admin/schools', { state: { openCreateModal: true } });
+    }
+  };
+
   const renderNav = (onItemClick) => (
-    <nav className="space-y-4 text-xs font-medium">
+    <nav className="space-y-4 text-xs font-medium pb-4">
       <div className="pb-3 border-b border-slate-100 px-1 flex items-center justify-between">
         <BrandLogo size="md" showCompany={true} />
-        <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-indigo-50 text-indigo-700 tracking-wider">
-          v2.4 HQ
+        <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-indigo-50 text-indigo-700 tracking-wider border border-indigo-100">
+          Super Admin
         </span>
       </div>
 
@@ -199,19 +219,21 @@ export const SuperAdminLayout = () => {
                 to={item.path}
                 onClick={onItemClick}
                 className={({ isActive }) =>
-                  `flex items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-lg transition-all duration-150 group ${isActive
-                    ? 'bg-indigo-600 text-white font-bold shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  `flex items-center gap-2.5 px-3 py-2 text-xs font-semibold rounded-lg transition-all duration-150 group ${
+                    isActive
+                      ? 'bg-indigo-600 text-white font-bold shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`
                 }
               >
                 {({ isActive }) => (
                   <>
                     <div
-                      className={`w-6 h-6 rounded-md flex items-center justify-center transition-colors shrink-0 ${isActive
+                      className={`w-6 h-6 rounded-md flex items-center justify-center transition-colors shrink-0 ${
+                        isActive
                           ? 'bg-indigo-500/30 text-white'
                           : 'bg-slate-100 text-slate-500 group-hover:bg-slate-200 group-hover:text-slate-800'
-                        }`}
+                      }`}
                     >
                       <IconComp className="w-3.5 h-3.5" />
                     </div>
@@ -226,16 +248,8 @@ export const SuperAdminLayout = () => {
     </nav>
   );
 
-  const handleQuickAddSchool = () => {
-    if (location.pathname === '/admin/schools') {
-      window.dispatchEvent(new Event('open-create-school-modal'));
-    } else {
-      navigate('/admin/schools', { state: { openCreateModal: true } });
-    }
-  };
-
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+    <div className="min-h-screen bg-slate-50/80 flex flex-col font-sans text-slate-900 antialiased">
       {toast && (
         <Toast
           type={toast.type}
@@ -244,8 +258,8 @@ export const SuperAdminLayout = () => {
         />
       )}
 
-      {/* Sleek Top Header */}
-      <header className="sticky top-0 z-30 bg-slate-900 border-b border-slate-800 text-white h-14 flex items-center px-3 sm:px-6 shadow-xs">
+      {/* Modern Enterprise Header */}
+      <header className="sticky top-0 z-30 bg-slate-950 border-b border-slate-800/80 text-white h-14 flex items-center px-3 sm:px-6 shadow-xs backdrop-blur-md">
         <div className="flex items-center justify-between w-full gap-2 sm:gap-4">
           {/* Brand & Mobile Menu */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -257,16 +271,16 @@ export const SuperAdminLayout = () => {
               <Menu className="w-5 h-5" />
             </button>
 
-            <Link to="/admin/dashboard" className="flex items-center gap-2.5">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-xs shrink-0 ring-2 ring-indigo-500/20">
-                <ShieldCheck className="w-4 h-4 sm:w-4 sm:h-4" />
+            <Link to="/admin/dashboard" className="flex items-center gap-2.5 group">
+              <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shadow-xs shrink-0 ring-2 ring-indigo-500/30 group-hover:ring-indigo-400/50 transition-all">
+                <ShieldCheck className="w-4 h-4" />
               </div>
               <div className="hidden xs:block">
                 <div className="flex items-center gap-1.5">
                   <h1 className="text-xs sm:text-sm font-extrabold text-white leading-tight truncate">
                     {BRAND_CONFIG.productName}
                   </h1>
-                  <span className="px-1.5 py-0.5 text-[9px] font-extrabold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded uppercase tracking-wider">
+                  <span className="px-1.5 py-0.5 text-[9px] font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded uppercase tracking-wider">
                     HQ
                   </span>
                 </div>
@@ -274,33 +288,31 @@ export const SuperAdminLayout = () => {
             </Link>
           </div>
 
-          {/* Active Page Badge & System Live Indicator */}
+          {/* Active Page Breadcrumb & Live System Status */}
           <div className="flex items-center gap-3 min-w-0">
-            {headerInfo && (
-              <div className="hidden md:flex items-center gap-2 px-3 py-1 rounded-lg bg-slate-800/80 text-white shadow-2xs border border-slate-700/80">
-                {headerInfo.icon && (
-                  <div className="w-5 h-5 rounded bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                    <headerInfo.icon className="w-3 h-3" />
-                  </div>
-                )}
-                <h2 className="text-xs font-bold text-white truncate tracking-tight">{headerInfo.title}</h2>
+            <div className="hidden md:flex items-center gap-2 px-3 py-1 rounded-lg bg-slate-900/90 text-white border border-slate-800 shadow-2xs">
+              <div className="w-5 h-5 rounded bg-indigo-600/90 text-white flex items-center justify-center shrink-0">
+                <Sparkles className="w-3 h-3 text-indigo-200" />
               </div>
-            )}
+              <h2 className="text-xs font-bold text-slate-200 truncate tracking-tight">
+                {activePageTitle}
+              </h2>
+            </div>
 
             <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
               <span>Platform Active</span>
             </div>
           </div>
 
           {/* Icon Quick Actions & Profile Dropdown */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Quick Actions */}
             <div className="hidden sm:flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleQuickAddSchool}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-2xs transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-2xs transition-all cursor-pointer"
                 title="Register New Tenant School"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -309,7 +321,7 @@ export const SuperAdminLayout = () => {
               </button>
               <Link
                 to="/admin/plans/new"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 shadow-2xs transition-colors"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 shadow-2xs transition-all"
                 title="Create Subscription Plan"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -338,7 +350,7 @@ export const SuperAdminLayout = () => {
               title="Notifications"
             >
               <Bell className="w-4 h-4" />
-              <span className="absolute top-1 right-1 w-2 h-2 bg-indigo-500 rounded-full ring-2 ring-slate-900" />
+              <span className="absolute top-1 right-1 w-2 h-2 bg-indigo-500 rounded-full ring-2 ring-slate-950" />
             </button>
 
             <div className="h-5 w-px bg-slate-800 hidden sm:block" />
@@ -349,7 +361,7 @@ export const SuperAdminLayout = () => {
               trigger={
                 <button className="flex items-center gap-2 p-1 rounded-lg hover:bg-slate-800 transition-colors">
                   <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center font-bold text-xs shadow-2xs ring-1 ring-white/20">
-                    {adminName.charAt(0)}
+                    {adminName.charAt(0).toUpperCase()}
                   </div>
                   <div className="text-left hidden md:block">
                     <p className="text-xs font-semibold text-white leading-none">{adminName}</p>
@@ -359,10 +371,10 @@ export const SuperAdminLayout = () => {
                 </button>
               }
             >
-              <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/50">
+              <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70">
                 <p className="text-xs font-bold text-slate-900 truncate">{adminName}</p>
                 <p className="text-[11px] text-slate-500 truncate">{adminEmail}</p>
-                <span className="mt-1.5 inline-block text-[9px] font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded uppercase tracking-wider">
+                <span className="mt-1.5 inline-block text-[9px] font-black text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded uppercase tracking-wider">
                   SUPER ADMIN
                 </span>
               </div>
@@ -381,8 +393,8 @@ export const SuperAdminLayout = () => {
       {/* Main Container Layout */}
       <div className="flex-1 flex max-w-full">
         {/* Desktop Sidebar Navigation */}
-        <aside className="hidden lg:flex flex-col justify-between w-56 sticky top-14 h-[calc(100vh-3.5rem)] bg-white border-r border-slate-200 p-3.5 shrink-0 self-start">
-          <div className="overflow-y-auto flex-1 scrollbar-thin">
+        <aside className="hidden lg:flex flex-col justify-between w-60 sticky top-14 h-[calc(100vh-3.5rem)] bg-white border-r border-slate-200/90 p-3.5 shrink-0 self-start shadow-2xs">
+          <div className="overflow-y-auto flex-1 scrollbar-thin pr-1">
             {renderNav()}
           </div>
           <div className="pt-3 border-t border-slate-100 text-[10px] text-slate-400 text-center font-mono">
@@ -395,14 +407,14 @@ export const SuperAdminLayout = () => {
         <Drawer
           isOpen={isMobileNavOpen}
           onClose={() => setIsMobileNavOpen(false)}
-          title="Super Admin Navigation"
+          title="Platform Administration"
           position="left"
         >
           {renderNav(() => setIsMobileNavOpen(false))}
         </Drawer>
 
         {/* Main Content Area */}
-        <main className="flex-1 p-3 sm:p-5 lg:p-6 w-full max-w-full min-w-0 overflow-x-hidden">
+        <main className="flex-1 p-3.5 sm:p-5 lg:p-6 w-full max-w-full min-w-0 overflow-x-hidden">
           <React.Suspense fallback={<PageLoader />}>
             <Outlet />
           </React.Suspense>
@@ -426,7 +438,7 @@ export const SuperAdminLayout = () => {
         isOpen={isPasswordModalOpen}
         onClose={() => setIsPasswordModalOpen(false)}
         title="Change Platform Password"
-        description="Update your Super Admin account security password."
+        description="Update your Super Admin account security credentials."
       >
         <form onSubmit={handleChangePassword} autoComplete="off" className="space-y-4">
           <div>
@@ -436,7 +448,7 @@ export const SuperAdminLayout = () => {
               autoComplete="new-password"
               value={passwordForm.currentPassword}
               onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               required
             />
           </div>
@@ -447,7 +459,7 @@ export const SuperAdminLayout = () => {
               autoComplete="new-password"
               value={passwordForm.newPassword}
               onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               required
             />
           </div>
@@ -458,22 +470,22 @@ export const SuperAdminLayout = () => {
               autoComplete="new-password"
               value={passwordForm.confirmPassword}
               onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
               required
             />
           </div>
-          <div className="pt-2 flex justify-end gap-2">
+          <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
             <button
               type="button"
               onClick={() => setIsPasswordModalOpen(false)}
-              className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={passwordSaving}
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold disabled:opacity-50"
+              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold disabled:opacity-50 transition-colors"
             >
               {passwordSaving ? 'Updating...' : 'Update Password'}
             </button>

@@ -4,6 +4,7 @@ import { prisma } from '../config/prisma.js';
 import { memoryCache } from '../utils/cache.js';
 import { authenticate } from './auth.middleware.js';
 import { resolveSchool } from './school.middleware.js';
+import { isSubscriptionExpired } from '../utils/subscriptionUtils.js';
 
 /**
  * Centralized Subscription Access Guard.
@@ -67,11 +68,18 @@ export const requireActiveSubscription = asyncHandler(async (req, res, next) => 
     );
   }
 
-  const now = new Date();
-  const isExpiredByDate = latestSubscription.endDate ? new Date(latestSubscription.endDate) < now : true;
+  const isExpiredByDate = latestSubscription.endDate ? isSubscriptionExpired(latestSubscription.endDate) : true;
   const isNotActiveStatus = latestSubscription.status !== 'ACTIVE';
 
   if (isNotActiveStatus || isExpiredByDate) {
+    if (latestSubscription.id && latestSubscription.status === 'ACTIVE' && isExpiredByDate) {
+      prisma.schoolSubscription.update({
+        where: { id: latestSubscription.id },
+        data: { status: 'EXPIRED' },
+      }).catch((err) => console.error('[Subscription Middleware Error]: Auto-expire update failed:', err.message));
+      memoryCache.delPattern('subscription:');
+    }
+
     const statusMsg =
       latestSubscription.status === 'EXPIRED' || isExpiredByDate
         ? 'expired'

@@ -237,6 +237,47 @@ export const getISTDateString = (date = new Date()) => {
   return formatDateForInput(date);
 };
 
+/**
+ * Checks whether a subscription expiry date has passed relative to currentDate in IST.
+ * Rules:
+ * 1. If currentDate > expiryDate (calendar day in IST): EXPIRED (returns true).
+ * 2. If expiryDate is today (currentDate === expiryDate): ACTIVE until end of day (returns false).
+ * 3. If expiryDate is in the future (currentDate < expiryDate): ACTIVE (returns false).
+ * 4. If no endDate (unrestricted): ACTIVE (returns false).
+ * 
+ * @param {Date|string} endDate
+ * @param {Date|string} [currentDate]
+ * @returns {boolean}
+ */
+export const isSubscriptionExpired = (endDate, currentDate = new Date()) => {
+  if (!endDate) return false;
+  const expiryDateStr = formatDateForInput(endDate);
+  const currentDateStr = formatDateForInput(currentDate);
+  if (!expiryDateStr || !currentDateStr) return false;
+  return currentDateStr > expiryDateStr;
+};
+
+/**
+ * Resolves effective subscription status:
+ * Preserves SUSPENDED or CANCELLED status.
+ * If expired according to expiry rules, returns 'EXPIRED'.
+ * Otherwise returns current status (or 'ACTIVE').
+ * 
+ * @param {string} currentStatus
+ * @param {Date|string} endDate
+ * @param {Date|string} [currentDate]
+ * @returns {string}
+ */
+export const getEffectiveSubscriptionStatus = (currentStatus, endDate, currentDate = new Date()) => {
+  if (currentStatus === 'SUSPENDED' || currentStatus === 'CANCELLED') {
+    return currentStatus;
+  }
+  if (isSubscriptionExpired(endDate, currentDate)) {
+    return 'EXPIRED';
+  }
+  return currentStatus || 'ACTIVE';
+};
+
 const BASE_ACADEMIC_MONTHS = [
   { value: 'APRIL', label: 'April', index: 3 },
   { value: 'MAY', label: 'May', index: 4 },
@@ -301,4 +342,6 @@ export default {
   getISTDateString,
   parseDateSafe,
   getAcademicMonthOptions,
+  isSubscriptionExpired,
+  getEffectiveSubscriptionStatus,
 };
