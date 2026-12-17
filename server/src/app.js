@@ -152,6 +152,7 @@ app.use('/api/v1/subscriptions/purchase', paymentLimiter);
 // 3. Heavy Operations Limiter (40 requests per 1m)
 app.use('/api/v1/reports', heavyOperationsLimiter);
 app.use('/api/v1/students/promote-bulk', heavyOperationsLimiter);
+app.use('/api/v1/students/import/parse', heavyOperationsLimiter);
 app.use('/api/v1/admin/audit-logs', heavyOperationsLimiter);
 
 // 4. Global API Limiter (600 requests per 15m across all API endpoints)

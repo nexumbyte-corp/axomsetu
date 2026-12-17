@@ -4,6 +4,7 @@ import { compressAndUploadLogo } from '../../services/cloudinary.service.js';
 import * as studentService from './student.service.js';
 import * as studentTransferService from './student-transfer.service.js';
 import {
+  bulkDeleteStudentsSchema,
   bulkPromoteStudentsSchema,
   createStudentSchema,
   promoteStudentSchema,
@@ -152,6 +153,20 @@ export const deleteStudentHard = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     message: result.message,
+    data: result,
+  });
+});
+
+export const bulkDeleteStudentsHard = asyncHandler(async (req, res) => {
+  const { studentIds } = bulkDeleteStudentsSchema.parse(req.body);
+  const result = await studentService.bulkDeleteStudentsHard(req.schoolId, studentIds, req.user?.id);
+
+  res.status(200).json({
+    success: true,
+    message:
+      result.failedCount > 0
+        ? `Deleted ${result.deletedCount} student(s); ${result.failedCount} skipped due to financial records or errors.`
+        : `${result.deletedCount} student(s) deleted successfully.`,
     data: result,
   });
 });

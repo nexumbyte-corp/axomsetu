@@ -3,6 +3,7 @@ import { CreditCard, CheckCircle2 } from 'lucide-react';
 import { Button } from '../ui/Button.jsx';
 import { DatePicker } from '../ui/DatePicker.jsx';
 import { getISTTodayString } from '../../utils/formatters.js';
+import { usePermission } from '../../hooks/usePermission.js';
 
 export const PaymentForm = ({
   onSubmit,
@@ -10,6 +11,9 @@ export const PaymentForm = ({
   isDisabled = false,
   totalSelectedAmount = 0,
 }) => {
+  const { isOwner, isSchoolAdmin } = usePermission();
+  const canChangeDate = Boolean(isOwner || isSchoolAdmin);
+
   const [paymentDate, setPaymentDate] = useState(getISTTodayString);
   const [paymentMode, setPaymentMode] = useState('CASH');
   const [referenceNumber, setReferenceNumber] = useState('');
@@ -49,7 +53,7 @@ export const PaymentForm = ({
     }
 
     onSubmit({
-      paymentDate,
+      paymentDate: canChangeDate ? paymentDate : getISTTodayString(),
       paymentMode,
       referenceNumber: referenceNumber.trim() || null,
       remarks: remarks.trim() || null,
@@ -113,7 +117,13 @@ export const PaymentForm = ({
           <DatePicker
             label="Date"
             value={paymentDate}
-            onChange={(val) => setPaymentDate(val)}
+            onChange={(val) => {
+              if (canChangeDate) {
+                setPaymentDate(val);
+              }
+            }}
+            disabled={!canChangeDate}
+            clearable={canChangeDate}
             required
           />
         </div>

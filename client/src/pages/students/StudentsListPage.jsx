@@ -13,6 +13,7 @@ import {
   Receipt,
   Building,
   RefreshCw,
+  Upload,
 } from 'lucide-react';
 import { useAcademicYear } from '../../hooks/useAcademicYear.js';
 import { studentService } from '../../services/student.service.js';
@@ -99,10 +100,15 @@ export const StudentsListPage = () => {
   const [targetStatus, setTargetStatus] = useState(null);
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [previewPhoto, setPreviewPhoto] = useState(null);
+  const [selectedStudentIds, setSelectedStudentIds] = useState([]);
+  const [deleteFeedback, setDeleteFeedback] = useState(null);
+
+  const canDeleteStudents = can('STUDENTS_DELETE') && !isLocked;
 
   // Stable Refresh Signal
   const [refreshKey, setRefreshKey] = useState(0);
   const refreshStudents = useCallback(() => {
+    setSelectedStudentIds([]);
     setRefreshKey((k) => k + 1);
   }, []);
 
@@ -279,16 +285,29 @@ export const StudentsListPage = () => {
             </Button>
           )}
           {can('STUDENTS_CREATE') && (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => navigate('/app/students/new')}
-              icon={Plus}
-              disabled={isLocked}
-              className="h-8 text-xs px-3"
-            >
-              Add Student
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate('/app/students/import')}
+                icon={Upload}
+                disabled={isLocked}
+                className="h-8 text-xs px-3"
+              >
+                <span className="hidden sm:inline">Import Students</span>
+                <span className="sm:hidden">Import</span>
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => navigate('/app/students/new')}
+                icon={Plus}
+                disabled={isLocked}
+                className="h-8 text-xs px-3"
+              >
+                Add Student
+              </Button>
+            </>
           )}
         </div>
       ),
@@ -352,12 +371,88 @@ export const StudentsListPage = () => {
   const handleDeleteStudentHard = async () => {
     if (!selectedStudentForAction) return;
     setStatusUpdating(true);
+    setDeleteFeedback(null);
     try {
       const res = await studentService.deleteStudentHard(selectedStudentForAction.id);
       toast.success(res?.message || `Student '${selectedStudentForAction.name}' deleted successfully.`);
       refreshStudents();
     } catch (err) {
-      toast.error(err?.message || 'Failed to delete student.');
+      const rawMsg = err?.message || 'Unable to delete student.';
+      const friendlyMsg = rawMsg.toLowerCase().includes('financial payment receipts')
+        ? `Cannot delete '${selectedStudentForAction.name}' because fee payments already exist. Mark the student as "Left" instead.`
+        : rawMsg;
+      toast.error(friendlyMsg);
+      setDeleteFeedback({
+        variant: 'error',
+        title: `Could not delete ${selectedStudentForAction.name}`,
+        message: friendlyMsg,
+        items: [],
+      });
+    } finally {
+      setStatusUpdating(false);
+      closeModal();
+    }
+  };
+
+  const toggleStudentSelection = (e, studentId) => {
+    e.stopPropagation();
+    setSelectedStudentIds((prev) =>
+      prev.includes(studentId) ? prev.filter((id) => id !== studentId) : [...prev, studentId]
+    );
+  };
+
+  const allCurrentPageSelected =
+    students.length > 0 && students.every((s) => selectedStudentIds.includes(s.id));
+
+  const toggleSelectAllOnPage = () => {
+    if (allCurrentPageSelected) {
+      const pageIds = new Set(students.map((s) => s.id));
+      setSelectedStudentIds((prev) => prev.filter((id) => !pageIds.has(id)));
+    } else {
+      const next = new Set(selectedStudentIds);
+      students.forEach((s) => next.add(s.id));
+      setSelectedStudentIds(Array.from(next));
+    }
+  };
+
+  const handleBulkDeleteStudentsHard = async () => {
+    if (selectedStudentIds.length === 0) return;
+    setStatusUpdating(true);
+    setDeleteFeedback(null);
+    try {
+      const res = await studentService.bulkDeleteStudentsHard(selectedStudentIds);
+      const data = res?.data;
+      if (data?.failedCount > 0) {
+        const msg =
+          data.deletedCount > 0
+            ? `Deleted ${data.deletedCount} student(s). ${data.failedCount} student(s) could not be deleted.`
+            : `Could not delete the selected ${data.failedCount} student(s).`;
+
+        if (data.deletedCount > 0) {
+          toast.info(msg);
+        } else {
+          toast.error(msg);
+        }
+
+        setDeleteFeedback({
+          variant: data.deletedCount > 0 ? 'warning' : 'error',
+          title: msg,
+          message: 'Students with recorded fee payments cannot be permanently deleted. You can mark them as "Left" instead.',
+          items: data.failed || [],
+        });
+      } else {
+        toast.success(res?.message || `${data?.deletedCount || selectedStudentIds.length} student(s) deleted.`);
+      }
+      refreshStudents();
+    } catch (err) {
+      const friendlyMsg = err?.message || 'Unable to delete selected students.';
+      toast.error(friendlyMsg);
+      setDeleteFeedback({
+        variant: 'error',
+        title: 'Bulk delete failed',
+        message: friendlyMsg,
+        items: [],
+      });
     } finally {
       setStatusUpdating(false);
       closeModal();
@@ -495,6 +590,28 @@ export const StudentsListPage = () => {
       />
 
       {/* Content Area: Table / Mobile Cards / Skeletons / EmptyState */}
+      {deleteFeedback && (
+        <Alert
+          variant={deleteFeedback.variant}
+          title={deleteFeedback.title}
+          onClose={() => setDeleteFeedback(null)}
+        >
+          <p className="text-xs">{deleteFeedback.message}</p>
+          {deleteFeedback.items?.length > 0 && (
+            <ul className="mt-2 space-y-1 text-xs list-disc list-inside">
+              {deleteFeedback.items.slice(0, 10).map((f) => (
+                <li key={f.studentId}>
+                  <span className="font-medium">{f.name}</span>
+                  {f.admissionNo ? ` (${f.admissionNo})` : ''}: {f.error}
+                </li>
+              ))}
+              {deleteFeedback.items.length > 10 && (
+                <li>...and {deleteFeedback.items.length - 10} more student(s)</li>
+              )}
+            </ul>
+          )}
+        </Alert>
+      )}
       {loading ? (
         <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 shadow-2xs">
           <Skeleton height="36px" width="100%" />
@@ -528,11 +645,45 @@ export const StudentsListPage = () => {
         </div>
       ) : (
         <>
+          {canDeleteStudents && selectedStudentIds.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-rose-200 bg-rose-50/70">
+              <div className="flex items-center gap-2 text-xs font-medium text-rose-900">
+                <span>{selectedStudentIds.length} student(s) selected</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedStudentIds([])}
+                  className="text-rose-700 hover:text-rose-900 underline font-normal"
+                >
+                  Clear
+                </button>
+              </div>
+              <Button
+                variant="danger"
+                size="xs"
+                icon={Trash2}
+                onClick={() => setActiveModal('BULK_DELETE_HARD')}
+              >
+                Delete Selected ({selectedStudentIds.length})
+              </Button>
+            </div>
+          )}
+
           {/* Desktop Table View (>= 768px) */}
           <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
             <Table minWidth="min-w-full">
               <TableHeader>
                 <TableRow className="border-none">
+                  {canDeleteStudents && (
+                    <TableHead className="py-2 pl-3.5 pr-1 w-9 bg-slate-50/80 border-b border-slate-200">
+                      <input
+                        type="checkbox"
+                        checked={allCurrentPageSelected}
+                        onChange={toggleSelectAllOnPage}
+                        aria-label="Select all students on page"
+                        className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                      />
+                    </TableHead>
+                  )}
                   <TableHead className="py-2 px-3.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/80 border-b border-slate-200">
                     Student
                   </TableHead>
@@ -580,6 +731,20 @@ export const StudentsListPage = () => {
                       }`}
                       onClick={() => navigate(`/app/students/${item.id}`)}
                     >
+                      {canDeleteStudents && (
+                        <TableCell
+                          className="py-2 pl-3.5 pr-1 w-9"
+                          onClick={(ev) => ev.stopPropagation()}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selectedStudentIds.includes(item.id)}
+                            onChange={(ev) => toggleStudentSelection(ev, item.id)}
+                            aria-label={`Select ${item.name}`}
+                            className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                          />
+                        </TableCell>
+                      )}
                       {/* STUDENT */}
                       <TableCell className={`py-2 px-3.5 ${isLeft ? 'border-l-4 border-l-rose-500 pl-2.5' : ''}`}>
                         <div className="flex items-center gap-2.5">
@@ -700,6 +865,16 @@ export const StudentsListPage = () => {
                 >
                   <div className="flex items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2.5 min-w-0">
+                      {canDeleteStudents && (
+                        <input
+                          type="checkbox"
+                          checked={selectedStudentIds.includes(item.id)}
+                          onChange={(ev) => toggleStudentSelection(ev, item.id)}
+                          onClick={(ev) => ev.stopPropagation()}
+                          aria-label={`Select ${item.name}`}
+                          className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 shrink-0 cursor-pointer"
+                        />
+                      )}
                       <StudentAvatar
                         name={item.name}
                         photoUrl={item.photoUrl}
@@ -815,6 +990,20 @@ export const StudentsListPage = () => {
         title={`Hard Delete Student (${selectedStudentForAction?.name})`}
         message={`Are you sure you want to permanently hard-delete '${selectedStudentForAction?.name}' (Adm No: ${selectedStudentForAction?.admissionNo})? All initial registration records will be completely removed from the database.`}
         confirmText="Hard Delete Permanently"
+        cancelText="Cancel"
+        variant="danger"
+        loading={statusUpdating}
+        loadingText="Deleting..."
+      />
+
+      {/* Bulk Hard Delete Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={activeModal === 'BULK_DELETE_HARD'}
+        onClose={closeModal}
+        onConfirm={handleBulkDeleteStudentsHard}
+        title={`Hard Delete ${selectedStudentIds.length} Student(s)`}
+        message={`Are you sure you want to permanently hard-delete ${selectedStudentIds.length} selected student(s)? Students with paid fee transactions or payment receipts will be automatically skipped for financial safety.`}
+        confirmText={`Delete ${selectedStudentIds.length} Student(s)`}
         cancelText="Cancel"
         variant="danger"
         loading={statusUpdating}

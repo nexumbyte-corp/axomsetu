@@ -12,7 +12,8 @@ import {
 
 export const createPayment = asyncHandler(async (req, res) => {
   const body = createPaymentSchema.parse(req.body);
-  const data = await paymentService.collectPayment(req.schoolId, body, req.user?.id);
+  const canChangeDate = Boolean(req.isOwner || req.isSchoolAdmin);
+  const data = await paymentService.collectPayment(req.schoolId, body, req.user?.id, { canChangeDate });
 
   res.status(201).json({
     success: true,

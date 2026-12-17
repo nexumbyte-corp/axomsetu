@@ -220,3 +220,10 @@ export const transferStudentSchema = z.object({
   reason: z.string().trim().max(300, 'Reason must not exceed 300 characters').optional().nullable(),
 });
 
+export const bulkDeleteStudentsSchema = z.object({
+  studentIds: z
+    .array(z.string().uuid('Invalid Student ID'))
+    .min(1, 'Please select at least one student to delete')
+    .max(200, 'Cannot bulk delete more than 200 students at a time'),
+});
+

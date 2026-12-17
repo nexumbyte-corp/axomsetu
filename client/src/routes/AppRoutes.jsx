@@ -40,6 +40,7 @@ const AdmitCardGenerationPage = lazyLoad(() => import('../pages/academics/AdmitC
 // Student Module Pages
 const StudentsListPage = lazyLoad(() => import('../pages/students/StudentsListPage.jsx'), 'StudentsListPage');
 const AddStudentPage = lazyLoad(() => import('../pages/students/AddStudentPage.jsx'), 'AddStudentPage');
+const StudentImportPage = lazyLoad(() => import('../pages/students/StudentImportPage.jsx'), 'StudentImportPage');
 const StudentDetailsPage = lazyLoad(() => import('../pages/students/StudentDetailsPage.jsx'), 'StudentDetailsPage');
 const EditStudentProfilePage = lazyLoad(() => import('../pages/students/EditStudentProfilePage.jsx'), 'EditStudentProfilePage');
 const BulkPromotionPage = lazyLoad(() => import('../pages/students/BulkPromotionPage.jsx'), 'BulkPromotionPage');
@@ -191,6 +192,7 @@ export const AppRoutes = () => {
           {/* Students Routes */}
           <Route path="students" element={<SubscriptionRoute><PermissionRoute permission="STUDENTS_VIEW"><StudentsListPage /></PermissionRoute></SubscriptionRoute>} />
           <Route path="students/new" element={<SubscriptionRoute><PermissionRoute permission="STUDENTS_CREATE"><AddStudentPage /></PermissionRoute></SubscriptionRoute>} />
+          <Route path="students/import" element={<SubscriptionRoute><PermissionRoute permission="STUDENTS_CREATE"><StudentImportPage /></PermissionRoute></SubscriptionRoute>} />
           <Route path="students/promote" element={<SubscriptionRoute><PermissionRoute permission="STUDENTS_PROMOTE"><BulkPromotionPage /></PermissionRoute></SubscriptionRoute>} />
           <Route path="students/:studentId" element={<SubscriptionRoute><PermissionRoute permission="STUDENTS_VIEW"><StudentDetailsPage /></PermissionRoute></SubscriptionRoute>} />
           <Route path="students/:id/ledger" element={<SubscriptionRoute><PermissionRoute permission="FEES_VIEW"><StudentLedgerPage /></PermissionRoute></SubscriptionRoute>} />

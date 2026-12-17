@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { getISTDayBounds, getISTMonthBounds, parseTransactionDateIST } from '../../utils/dateUtils.js';
+import { getISTDateString, getISTDayBounds, getISTMonthBounds, parseTransactionDateIST } from '../../utils/dateUtils.js';
 import receiptService from './receipt.service.js';
 import { getTargetYearForFeeMonth } from './fee-generation.service.js';
 import { financialLedgerService } from '../finance/financialLedger.service.js';
@@ -26,15 +26,26 @@ export const paymentService = {
    * @param {string} schoolId Tenant ID
    * @param {Object} payload Payment details & selected charge allocations
    * @param {string} [userId] Authenticated cashier/admin User ID
+   * @param {Object} [options] Role/access options
+   * @param {boolean} [options.canChangeDate=false] Whether caller is OWNER or SCHOOL_ADMIN
    * @returns {Promise<Object>} Payment receipt confirmation payload
    */
-  async collectPayment(schoolId, payload, userId) {
+  async collectPayment(schoolId, payload, userId, options = {}) {
     if (!schoolId) {
       throw new ApiError(400, 'School ID is required');
     }
 
+    const { canChangeDate = false } = options;
     const { studentId, paymentMode, paymentDate, remarks, referenceNumber, referenceNo } = payload;
     const refNumber = referenceNumber || referenceNo || null;
+
+    if (paymentDate && !canChangeDate) {
+      const requestedDateStr = getISTDateString(paymentDate);
+      const todayDateStr = getISTDateString();
+      if (requestedDateStr !== todayDateStr) {
+        throw new ApiError(403, 'Only School Owner or Admin can change the payment date');
+      }
+    }
 
     // 1. Verify student exists and belongs to school
     const student = await prisma.student.findFirst({
