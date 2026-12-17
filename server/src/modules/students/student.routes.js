@@ -3,8 +3,9 @@ import { authenticate } from '../../middleware/auth.middleware.js';
 import { resolveSchool } from '../../middleware/school.middleware.js';
 import { requirePermission } from '../../middleware/permission.middleware.js';
 import { PERMISSIONS } from '../../config/permissions.js';
-import { uploadSingleImage, validateImageMagicBytes } from '../../middleware/upload.middleware.js';
+import { uploadSingleImage, validateImageMagicBytes, uploadSpreadsheetFile } from '../../middleware/upload.middleware.js';
 import * as studentController from './student.controller.js';
+import * as studentImportController from './student-import.controller.js';
 import { getStudentLedger, getStudentPayments, getStudentOutstanding } from '../fees/payment.controller.js';
 
 const router = Router();
@@ -21,8 +22,16 @@ router.post(
   studentController.uploadStudentPhoto
 );
 
-// 1. Bulk Promotion (Must be declared BEFORE parametric :studentId routes)
+// 1. Bulk Promotion & Bulk Operations (Must be declared BEFORE parametric :studentId routes)
 router.post('/promote-bulk', requirePermission(PERMISSIONS.STUDENTS_PROMOTE), studentController.bulkPromoteStudents);
+router.post('/bulk-delete', requirePermission(PERMISSIONS.STUDENTS_DELETE), studentController.bulkDeleteStudentsHard);
+router.post('/import/parse', requirePermission(PERMISSIONS.STUDENTS_CREATE), uploadSpreadsheetFile, studentImportController.parseImportFile);
+router.post('/import/:jobId/select-sheet', requirePermission(PERMISSIONS.STUDENTS_CREATE), studentImportController.selectImportWorksheet);
+router.post('/import/:jobId/resolve-config', requirePermission(PERMISSIONS.STUDENTS_CREATE), studentImportController.resolveImportConfigurations);
+router.post('/import/:jobId/validate', requirePermission(PERMISSIONS.STUDENTS_CREATE), studentImportController.validateImportData);
+router.post('/import/:jobId/execute', requirePermission(PERMISSIONS.STUDENTS_CREATE), studentImportController.executeImportJob);
+router.get('/import/:jobId/status', requirePermission(PERMISSIONS.STUDENTS_CREATE), studentImportController.getImportJobStatus);
+router.get('/import/:jobId/report/:type', requirePermission(PERMISSIONS.STUDENTS_CREATE), studentImportController.downloadImportReport);
 
 // 2. Student Creation & Listing
 router.post('/', requirePermission(PERMISSIONS.STUDENTS_CREATE), studentController.createStudent);

@@ -65,3 +65,22 @@ export const validateImageMagicBytes = (req, res, next) => {
 
   next();
 };
+
+const spreadsheetUpload = multer({
+  storage,
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB limit
+  },
+});
+
+export const uploadSpreadsheetFile = (req, res, next) => {
+  spreadsheetUpload.single('file')(req, res, (err) => {
+    if (err) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return next(ApiError.badRequest('File size exceeds the 10 MB limit'));
+      }
+      return next(err);
+    }
+    next();
+  });
+};

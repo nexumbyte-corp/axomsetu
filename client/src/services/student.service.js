@@ -62,6 +62,9 @@ export const studentService = {
   deleteStudentHard: async (studentId) => {
     return await api.delete(`/students/${studentId}`);
   },
+  bulkDeleteStudentsHard: async (studentIds) => {
+    return await api.post('/students/bulk-delete', { studentIds });
+  },
 
   // 11. Mid-Session Transfer Preview
   getTransferPreview: async (studentId, params) => {
@@ -76,6 +79,33 @@ export const studentService = {
   // 13. Get Mid-Session Transfer History
   getTransferHistory: async (studentId) => {
     return await api.get(`/students/${studentId}/transfer-history`);
+  },
+
+  // 14. Bulk Student Import Workflow
+  parseImportFile: async (formData) => {
+    return await api.post('/students/import/parse', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  selectImportWorksheet: async (jobId, sheetName) => {
+    return await api.post(`/students/import/${jobId}/select-sheet`, { sheetName });
+  },
+  resolveImportConfigurations: async (jobId, data) => {
+    return await api.post(`/students/import/${jobId}/resolve-config`, data);
+  },
+  validateImportData: async (jobId, data) => {
+    return await api.post(`/students/import/${jobId}/validate`, data);
+  },
+  executeImportJob: async (jobId) => {
+    return await api.post(`/students/import/${jobId}/execute`);
+  },
+  getImportJobStatus: async (jobId) => {
+    return await api.get(`/students/import/${jobId}/status`);
+  },
+  downloadImportReport: async (jobId, type) => {
+    return await api.get(`/students/import/${jobId}/report/${type}`, {
+      responseType: 'blob',
+    });
   },
 };
 

@@ -2202,3 +2202,52 @@ export const deleteStudentHard = async (schoolId, studentId, actorUserId) => {
     };
   });
 };
+
+/**
+ * Bulk hard deletes multiple students using the exact per-student deleteStudentHard logic.
+ * Skips any student with financial transactions or errors and reports per-student results.
+ */
+export const bulkDeleteStudentsHard = async (schoolId, studentIds, actorUserId) => {
+  const uniqueIds = Array.from(new Set(studentIds));
+  const studentMetaList = await prisma.student.findMany({
+    where: { schoolId, id: { in: uniqueIds } },
+    select: { id: true, name: true, admissionNo: true },
+  });
+  const studentMetaMap = new Map(studentMetaList.map((s) => [s.id, s]));
+
+  const deletedIds = [];
+  const failed = [];
+
+  for (const studentId of uniqueIds) {
+    try {
+      await deleteStudentHard(schoolId, studentId, actorUserId);
+      deletedIds.push(studentId);
+    } catch (err) {
+      const meta = studentMetaMap.get(studentId);
+      const rawMsg = err instanceof ApiError ? err.message : 'Unable to delete student';
+      const friendlyReason = rawMsg.toLowerCase().includes('financial payment receipts')
+        ? 'Fee payments or paid charges exist (mark as Left instead)'
+        : rawMsg;
+
+      failed.push({
+        studentId,
+        name: meta?.name || 'Unknown Student',
+        admissionNo: meta?.admissionNo || '',
+        error: friendlyReason,
+      });
+    }
+  }
+
+  try {
+    memoryCache.invalidatePrefix(`dashboard:${schoolId}`);
+  } catch {
+    // Non-fatal
+  }
+
+  return {
+    deletedCount: deletedIds.length,
+    failedCount: failed.length,
+    deletedIds,
+    failed,
+  };
+};
